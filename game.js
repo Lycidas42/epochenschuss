@@ -4,7 +4,7 @@
   const J = window.JS;
   const $ = q => document.querySelector(q);
   const SAVE = 'jushoot-v2', SCORES = 'jushoot-scores';
-  const VERSION = '0.8.6'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
+  const VERSION = '0.8.7'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
   const G = 9.81e-3; // km/s²
 
   // ---------- Speichern ----------
@@ -619,7 +619,7 @@
     view.time += dt; view.dt = dt; phaseT += dt;
     const got = J.tickRes(s, dt);
     updateFarmBadge(dt);
-    if (s.farm) { const acts = J.tickFarm(s, dt); if (acts.length && stageView === 'farm' && farmR) acts.forEach(a => { if (a.gold) farmR.money('+' + J.fmtNum(a.gold) + ' Gold'); else if (a.i >= 0) farmR.botAct(a.bot, a.i, a.act, a.crop, a.crop ? J.cropOf(a.crop).name : ''); }); }
+    if (s.farm) { const acts = J.tickFarm(s, dt); if (acts.length && stageView === 'farm' && farmR) acts.forEach(a => { const pen = farmSub(); if (a.gold) (pen === 'feld' ? farmR : animR).money('+' + J.fmtNum(a.gold) + ' Gold'); else if (a.pen) { if (a.pen === pen) animR.botAct(a.bot, a.i, a.act, a.pen, J.animalOf(a.pen)); } else if (a.i >= 0 && pen === 'feld') farmR.botAct(a.bot, a.i, a.act, a.crop, a.crop ? J.cropOf(a.crop).name : ''); }); }
     if (stageView === 'res') for (const id in got) { const i = J.MATS.findIndex(m => m.id === id); if (tiles[i]) tiles[i].pop(i, got[id], true); }
     jumpPlayer(); view.act = Math.max(0, (view.act || 0) - dt * 2.2); if (view.pose === 'fire' && view.act <= 0) view.pose = 'idle';
     if (phase === 'aim' && view.bar) { view.bar.t += dt * J.stats(s).barSpeed; const f = view.bar.t % 2; view.bar.pos = f < 1 ? f : 2 - f; }
@@ -667,7 +667,7 @@
     if (dev.info) { const st = J.stats(s); view.info = [`${Math.round(fps)} fps · Zoom ×${zoom.toFixed(2)} · ${Math.round(view.scale)} px/km`, `Reichweite ${J.fmtKm(st.range)} · bei ${s.angle}°/${s.power} %: ${J.fmtKm(reachNow())}`, `Schaden ${J.fmtNum(st.dmg)} · Zone ${Math.round(st.zone * 100)} % · Vorschau ${Math.round(st.preview * 100)} %`, `Schüsse ${s.shots} · Ereignis ${view.events.map(e => e.type).join('+') || '–'}`]; } else view.info = null;
     if (onCanvas()) R.draw(view);
     if (stageView === 'res') drawResStage(dt);
-    if (stageView === 'farm' && farmR) farmR.draw(s, view.time, dt, J);
+    if (stageView === 'farm' && farmR) { if (farmSub() === 'feld') farmR.draw(s, view.time, dt, J); else animR.draw(s, view.time, dt, J, farmSub()); }
     uiT += dt; saveT += dt;
     if (uiT > 0.25) { uiT = 0; tickUI(); }
     if (saveT > 5) { saveT = 0; save(); }
@@ -900,20 +900,32 @@
     modal(`<h2>⇄ ${esc(m.name)} tauschen</h2><p class="muted">${esc(m.name)} brauchst du in der ${esc(J.AGES[s.age].name)} nicht mehr. Tausche deinen Vorrat (${J.fmtNum(have)}) gegen eine Ressource, die du jetzt brauchst. Der Händler behält die Hälfte als Gebühr.</p>${opts}<button class="btn sec" data-close style="width:100%;margin-top:10px">Abbrechen</button>`);
   }
   // ---------- Farm-Welt: säen, gießen, ernten, verkaufen; Beete, Sorten und Bots kaufen ----------
-  let farmR = null, farmSig = '';
-  const CROP_IC = { weizen: '🌾', mais: '🌽', kuerbis: '🎃', blume: '🌻', gold: '✨' };
+  let farmR = null, animR = null, farmSig = '';
+  const CROP_IC = { weizen: '🌾', mais: '🌽', kuerbis: '🎃', blume: '🌻', gold: '✨', milch: '🥛', wolle: '🧶', trueffel: '🍄', ei: '🥚' };
+  const PEN_IC = { feld: '🌾', kuh: '🐄', schaf: '🐑', schwein: '🐖', huhn: '🐔' }, FOOD_IC = { heu: '🌾', abfall: '🍎', koerner: '🌽' };
+  const farmSub = () => (s.farm && s.farm.sub) || 'feld';
+  function setFarmSub(v) { s.farm.sub = v; farmSig = ''; (v === 'feld' ? farmR : animR).resize(); $('#farmCv').setAttribute('aria-label', v === 'feld' ? 'Farm – Beete antippen' : J.animalOf(v).name + ' – Tiere antippen'); renderFarmTabs(); renderFarm(); sfx('click');
+    if (v !== 'feld' && !J.penOf(s, v).list.length && !(s.farm.tipA || {})[v]) { (s.farm.tipA = s.farm.tipA || {})[v] = 1; const an = J.animalOf(v); toast(PEN_IC[v] + ' <b>' + an.name + '</b>: Tippe das Feld mit „+“ an, um ' + (v === 'kuh' ? 'deine erste Kuh' : 'dein erstes ' + an.one) + ' zu kaufen. Dann füttern (' + J.FOOD_NAME[an.food] + '), tränken, warten und dann „' + an.verb + '“.'); } }
+  function renderFarmTabs() {
+    const el = $('#farmTabs'); if (!el) return; const cur = farmSub();
+    const n = id => id === 'feld' ? J.farmTodo(s).filter(x => !x.k.startsWith('a-')).length : J.penTodo(s, id).length;
+    const h = ['feld', ...J.ANIMALS.map(a => a.id)].map(id => `<button class="${id === cur ? 'on' : ''}" data-fsub="${id}">${PEN_IC[id]} ${id === 'feld' ? 'Felder' : esc(J.animalOf(id).name)}${n(id) ? `<span class="tab-badge">${n(id)}</span>` : ''}</button>`).join('');
+    if (h !== el.dataset.h) { el.innerHTML = h; el.dataset.h = h; }
+  }
   function openFarm() {
     J.farmOf(s);
     if (!farmR) {
-      $('#farmView').innerHTML = `<canvas id="farmCv" class="farm-cv" aria-label="Farm – Beete antippen"></canvas><div class="farm-ui" id="farmUi"></div>`;
-      farmR = makeFarmRenderer($('#farmCv'));
+      $('#farmView').innerHTML = `<div class="farm-tabs" id="farmTabs"></div><canvas id="farmCv" class="farm-cv" aria-label="Farm – Beete antippen"></canvas><div class="farm-ui" id="farmUi"></div>`;
+      farmR = makeFarmRenderer($('#farmCv')); animR = makeAnimalRenderer($('#farmCv'));
+      $('#farmTabs').addEventListener('click', e => { const b = e.target.closest('[data-fsub]'); if (b) setFarmSub(b.dataset.fsub); });
       $('#farmCv').addEventListener('pointerdown', farmTap);
       $('#farmUi').addEventListener('click', farmClick);
     }
-    farmR.resize(); farmSig = ''; renderFarm();
+    farmR.resize(); animR.resize(); farmSig = ''; renderFarmTabs(); renderFarm();
     if (!s.farm.sold && !s.farm.tip) { s.farm.tip = 1; toast('🌾 Willkommen auf der Farm! Tippe ein Beet an: <b>säen</b>, dann <b>gießen</b>, später <b>ernten</b>. Wachsende Beete antippen lässt sie schneller wachsen. Die Ernte verkaufst du unten für Gold.'); }
   }
   function farmTap(e) {
+    if (farmSub() !== 'feld') return penTap(e);
     const r = e.currentTarget.getBoundingClientRect(), i = farmR.slotAt(e.clientX - r.left, e.clientY - r.top), f = s.farm;
     if (i < 0) return;
     if (i >= f.plots.length) { if (i === f.plots.length) { if (s.age < J.plotAge(i)) { toast('🔒 Dieses Beet gibt es erst ab der ' + esc(J.AGES[J.plotAge(i)].name)); return; } if (J.buyPlot(s)) { sfx('buy'); toast('Neues Beet angelegt (' + f.plots.length + '/' + J.FARM_MAX + ')'); save(); renderFarm(); } else toast('Ein neues Beet kostet ' + COIN() + ' ' + J.fmtNum(J.plotCost(s))); } return; }
@@ -923,11 +935,52 @@
     if (res.act === 'wait') { const p = f.plots[i], cr = J.cropOf(p.crop); toast(CROP_IC[p.crop] + ' ' + esc(cr.name) + ' wächst noch ' + Math.ceil(cr.time - p.t) + ' s'); return; }
     farmR.act(i, res.act, res.crop, res.crop ? J.cropOf(res.crop).name : ''); sfx(res.act === 'harvest' ? 'star' : 'tap'); if (res.act !== 'tend') renderFarm();
   }
+  function penTap(e) {
+    const pen = farmSub(), an = J.animalOf(pen), r = e.currentTarget.getBoundingClientRect(), i = animR.slotAt(e.clientX - r.left, e.clientY - r.top), L = J.penOf(s, pen).list;
+    if (i < 0) return;
+    if (i >= L.length) { if (i === L.length) { if (J.buyAnimal(s, pen)) { sfx('up'); toast(PEN_IC[pen] + ' Neues Tier: ' + esc(an.one) + ' (' + L.length + '/' + J.PEN_MAX + ')'); save(); farmSig = ''; renderFarm(); renderHud(); } else toast(PEN_IC[pen] + ' ' + esc(an.one) + ' kostet ' + COIN() + ' ' + J.fmtNum(J.animalCost(s, pen))); } return; }
+    const res = J.animalAct(s, pen, i); if (!res) return;
+    if (res.err === 'feed') { toast('Kein ' + esc(J.feedName(res.food, res.k)) + ' mehr. Kauf unten neues Futter.'); sfx('bad'); return; }
+    animR.act(i, res.act, pen, an); sfx(res.act === 'collect' ? 'star' : 'tap'); if (res.act !== 'pet') { farmSig = ''; renderFarm(); }
+  }
+  function renderPen(pen) {
+    const f = s.farm, an = J.animalOf(pen), L = J.penOf(s, pen).list, fs = J.feedState(s), food = an.food, val = J.grainValue(s);
+    const todo = J.penTodo(s, pen);
+    let h = todo.length ? `<div class="farm-todo"><b>Zu tun</b>${todo.map(x => `<div>${x.icon} ${esc(x.txt)}</div>`).join('')}</div>` : '';
+    h += `<div class="muted small" style="margin:0 2px 6px">${PEN_IC[pen]} ${esc(an.name)} ${L.length}/${J.PEN_MAX} · fressen ${esc(J.FOOD_NAME[food])} · ${esc(an.verb)} bringt ${CROP_IC[an.prod]} ${esc(an.pName)} (${COIN()} ${J.fmtNum(Math.max(1, J.goodSell(s, an.prod)))}). Tippe ein Tier an: füttern, tränken, streicheln (schneller), dann „${esc(an.verb)}“.</div>`;
+    const open = J.FEED_TIER.map((x, k) => k).filter(k => fs.open[J.feedId(food, k)]);
+    h += `<div class="farm-row">${open.map(k => `<button class="ammo-chip ${fs.sel[food] === k ? 'on' : ''}" data-ffood="${food}" data-k="${k}" title="Füttern mit ${esc(J.feedName(food, k))}">${FOOD_IC[food]}${'★'.repeat(k)} ${esc(J.feedName(food, k))} <span>${fs.stock[J.feedId(food, k)] || 0}</span></button>`).join('')}<span class="muted small">Futter wählen</span></div>`;
+    const inv = Object.keys(f.grain).filter(k => f.grain[k] > 0).map(k => CROP_IC[k] + ' ' + f.grain[k]).join(' · ');
+    h += `<div class="card farm-store"><div class="info"><b>Lager</b> <span class="muted">${inv || 'noch leer'}</span></div><button class="btn ready-sell" data-fsell ${val >= 1 ? '' : 'disabled'}>Verkaufen ${COIN()} ${J.fmtNum(val)}</button></div>`;
+    const k = fs.sel[food], fc = J.feedCost(s, food, k), T = J.animalTime(s, an, J.FEED_TIER[k].sp);
+    h += `<div class="card upg"><div class="ammo-ic">${FOOD_IC[food]}</div><div class="info"><div class="name">Futter: ${esc(J.feedName(food, k))}</div><div class="muted">${esc(an.one)} braucht damit ${fmtDur(T)} bis zum ${esc(an.verb)}</div></div>
+      <div class="col-btns"><button class="btn" data-fbuyfeed="${food}" data-k="${k}" data-n="1" ${s.gold >= fc ? '' : 'disabled'}>${J.FEED_PACK}× ${COIN()} ${J.fmtNum(fc)}</button><button class="btn sec" data-fbuyfeed="${food}" data-k="${k}" data-n="4" ${s.gold >= fc * 4 ? '' : 'disabled'}>${J.FEED_PACK * 4}× ${COIN()} ${J.fmtNum(fc * 4)}</button></div></div>`;
+    if (L.length < J.PEN_MAX) { const ac = J.animalCost(s, pen); h += `<div class="card upg"><div class="ammo-ic">${PEN_IC[pen]}</div><div class="info"><div class="name">${L.length ? 'Noch ' + (pen === 'kuh' ? 'eine' : 'ein') + ' ' + esc(an.one) : (pen === 'kuh' ? 'Erste Kuh' : 'Erstes ' + esc(an.one))} <span class="muted">· ${L.length}/${J.PEN_MAX}</span></div><div class="muted">Jedes weitere Tier wird teurer.</div></div><button class="btn" data-fanimal="${pen}" ${s.gold >= ac ? '' : 'disabled'}>${COIN()} ${J.fmtNum(ac)}</button></div>`; }
+    h += `<h4 class="sub">Besseres Futter (${esc(J.FOOD_NAME[food])})</h4>`;
+    J.FEED_TIER.forEach((ft, q) => {
+      if (fs.open[J.feedId(food, q)]) return; const uc = J.feedUnlockCost(s, food, q);
+      h += `<div class="card upg"><div class="ammo-ic">${FOOD_IC[food]}</div><div class="info"><div class="name">${esc(J.feedName(food, q))} <span class="muted">${'★'.repeat(q)}</span></div><div class="muted">${esc(an.one)}: ${fmtDur(J.animalTime(s, an, ft.sp))} statt ${fmtDur(J.animalTime(s, an, 1))} · Portion ${COIN()} ${J.fmtNum(J.feedCost(s, food, q) / J.FEED_PACK)}</div></div><button class="btn" data-funlock="${food}" data-k="${q}" ${s.gold >= uc ? '' : 'disabled'}>${COIN()} ${J.fmtNum(uc)}</button></div>`;
+    });
+    h += '<h4 class="sub">Tierhof-Bots (arbeiten in allen Ställen)</h4>';
+    J.ABOTS.forEach(bd => {
+      const lv = f.bots[bd.id] || 0, bc = J.aBotCost(s, bd.id);
+      h += `<div class="card upg"><div class="ammo-ic">🤖</div><div class="info"><div class="name">${esc(bd.name)} <span class="muted">· ${lv ? 'Stufe ' + lv : 'nicht gekauft'}</span></div><div class="muted">${esc(bd.desc)}${lv ? ', alle ' + (3 / lv).toFixed(1).replace('.', ',') + ' s' : ''}</div></div>
+        ${lv >= 5 ? '<span>✅</span>' : `<button class="btn" data-fabot="${bd.id}" ${s.gold >= bc ? '' : 'disabled'}>${lv ? 'Schneller' : 'Kaufen'} ${COIN()} ${J.fmtNum(bc)}</button>`}</div>`;
+    });
+    h += `<div class="muted small" style="margin:8px 2px">Tiere gehören wie die Felder zu diesem Lauf. Sie produzieren auch, wenn das Spiel zu ist, Bots arbeiten nur bei geöffnetem Spiel.</div>`;
+    $('#farmUi').innerHTML = h;
+  }
+  const fmtDur = sec => sec >= 60 ? Math.floor(sec / 60) + ' min' + (Math.round(sec % 60) ? ' ' + Math.round(sec % 60) + ' s' : '') : Math.round(sec) + ' s';
   function farmClick(e) {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const f = s.farm, d = b.dataset;
     if (d.fsel) { f.sel = d.fsel; sfx('click'); }
-    else if (d.fsell != null) { const g = J.farmSell(s); if (g) { sfx('perfect'); farmR.money('+' + J.fmtNum(g) + ' Gold'); toast('Ernte verkauft: ' + COIN() + ' +' + J.fmtNum(g)); } }
+    else if (d.ffood) { J.feedState(s).sel[d.ffood] = +d.k; sfx('click'); }
+    else if (d.fbuyfeed) { if (J.buyFeed(s, d.fbuyfeed, +d.k, +d.n || 1)) sfx('buy'); }
+    else if (d.funlock) { if (J.unlockFeed(s, d.funlock, +d.k)) { sfx('up'); toast(FOOD_IC[d.funlock] + ' Neues Futter: <b>' + esc(J.feedName(d.funlock, +d.k)) + '</b>. Die Tiere sind damit schneller fertig.'); } }
+    else if (d.fanimal) { if (J.buyAnimal(s, d.fanimal)) { sfx('up'); toast(PEN_IC[d.fanimal] + ' Neues Tier: ' + esc(J.animalOf(d.fanimal).one)); } }
+    else if (d.fabot) { if (J.buyABot(s, d.fabot)) { sfx('up'); const bd = J.ABOTS.find(x => x.id === d.fabot); toast('🤖 ' + esc(bd.name) + ' Stufe ' + f.bots[d.fabot]); } }
+    else if (d.fsell != null) { const g = J.farmSell(s); if (g) { sfx('perfect'); (farmSub() === 'feld' ? farmR : animR).money('+' + J.fmtNum(g) + ' Gold'); toast('Ernte verkauft: ' + COIN() + ' +' + J.fmtNum(g)); } }
     else if (d.fseed) { if (J.buySeeds(s, d.fseed, +d.n || 1)) sfx('buy'); }
     else if (d.fplot != null) { if (J.buyPlot(s)) sfx('buy'); }
     else if (d.fcrop) { if (J.buyCrop(s, d.fcrop)) { sfx('up'); toast('Neue Sorte: ' + CROP_IC[d.fcrop] + ' <b>' + esc(J.cropOf(d.fcrop).name) + '</b>'); } }
@@ -943,12 +996,13 @@
     const txt = todo.length ? String(todo.length) : '';
     if (txt === farmBadgeTxt) return; farmBadgeTxt = txt;
     el.hidden = !todo.length; el.textContent = txt; el.title = todo.map(x => x.txt).join(', ');
-    if (stageView === 'farm') renderFarm();
+    if (stageView === 'farm') { renderFarmTabs(); renderFarm(); }
   }
   function renderFarm() {
     const f = s.farm; if (!f || !farmR) return;
-    const val = J.grainValue(s), sig = JSON.stringify([J.farmTodo(s).map(x => x.txt).join(), f.sel, f.seeds, f.grain, f.crops, f.bots, f.plots.length, f.fert, Math.floor(s.gold)]);
+    const val = J.grainValue(s), sig = JSON.stringify([farmSub(), J.farmTodo(s).map(x => x.txt).join(), f.sel, f.seeds, f.grain, f.crops, f.bots, f.plots.length, f.fert, f.fs, f.pens && Object.values(f.pens).map(p => p.list.length), Math.floor(s.gold)]);
     if (sig === farmSig) return; farmSig = sig;
+    if (farmSub() !== 'feld') return renderPen(farmSub());
     const mine = J.CROPS.filter(c => f.crops[c.id]);
     const todo = J.farmTodo(s);
     let h = todo.length ? `<div class="farm-todo"><b>Zu tun</b>${todo.map(x => `<div>${x.icon} ${esc(x.txt)}</div>`).join('')}</div>` : '';
@@ -1362,7 +1416,7 @@
     closeModal(); save(); sig = ''; renderAll();
   });
 
-  window.addEventListener('resize', () => { if (onCanvas()) layout(); else if (stageView === 'res') tiles.forEach(t => t.resize()); else if (stageView === 'farm' && farmR) farmR.resize(); });
+  window.addEventListener('resize', () => { if (onCanvas()) layout(); else if (stageView === 'res') tiles.forEach(t => t.resize()); else if (stageView === 'farm' && farmR) { farmR.resize(); animR.resize(); } });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) save();
     else { const r = J.offline(s, Date.now()); if (r && r.dt > 30) offlineToast(r); }

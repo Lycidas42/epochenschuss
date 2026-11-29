@@ -1,7 +1,7 @@
 // Epochenschuss Service Worker
 // Eigene Dateien "network first" (online immer die neueste Version), offline aus dem Cache.
 // Schriften "cache first". Bei jeder Veröffentlichung VERSION erhöhen, damit alte Caches verschwinden.
-const VERSION = '0.8.6';
+const VERSION = '0.8.7';
 const CACHE = 'es-' + VERSION;
 const FONTS = 'es-fonts';
 const APP = [
@@ -11,6 +11,7 @@ const APP = [
   './render.js',
   './res-render.js',
   './farm-render.js',
+  './animal-render.js',
   './game.js',
   './manifest.webmanifest',
   './icons/icon-192.png',

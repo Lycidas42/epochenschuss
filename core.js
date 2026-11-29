@@ -367,7 +367,7 @@
     if (p.st === 'grow') { p.t = Math.min(cropOf(p.crop).time, p.t + cropOf(p.crop).time * 0.06); if (p.t >= cropOf(p.crop).time) p.st = 'ripe'; return { act: 'tend' }; }
     return { act: 'wait' };
   }
-  function grainValue(s) { const f = farmOf(s); return Object.keys(f.grain).reduce((a, k) => a + f.grain[k] * sellPrice(s, k), 0); }
+  function grainValue(s) { const f = farmOf(s); return Object.keys(f.grain).reduce((a, k) => a + f.grain[k] * goodSell(s, k), 0); }
   function farmSell(s) { const f = farmOf(s), g = Math.round(grainValue(s)); if (g <= 0) return 0; s.gold += g; f.sold += g; f.grain = {}; return g; }
   function buySeeds(s, id, packs) { const f = farmOf(s), c = seedCost(s, id) * (packs || 1); if (!f.crops[id] || s.gold < c) return false; s.gold -= c; f.seeds[id] = (f.seeds[id] || 0) + SEED_PACK * (packs || 1); return true; }
   function buyPlot(s) { const f = farmOf(s), c = plotCost(s); if (f.plots.length >= FARM_MAX || s.age < plotAge(f.plots.length) || s.gold < c) return false; s.gold -= c; f.plots.push({ st: 'empty', crop: null, t: 0 }); return true; }
@@ -383,6 +383,7 @@
     if (!b('giess') && dry) out.push({ k: 'dry', icon: '💧', txt: dry + (dry > 1 ? ' Beete' : ' Beet') + ' gießen' });
     if (empty && !b('saat') && !(f.seeds[f.sel] > 0)) out.push({ k: 'seed', icon: '🛒', txt: seeds ? 'Saatgut „' + cropOf(f.sel).name + '“ leer, nachkaufen oder andere Sorte wählen' : 'Saatgut leer, nachkaufen' });
     else if (empty && !b('saer') && f.seeds[f.sel] > 0) out.push({ k: 'sow', icon: '🌱', txt: empty + (empty > 1 ? ' Beete' : ' Beet') + ' frei, säen' });
+    ANIMALS.forEach(an => out.push(...penTodo(s, an.id)));
     return out;
   }
   // Wachsen und Bots; gibt die Handgriffe der Bots zurück (für die Animation)
@@ -390,6 +391,7 @@
     const f = farmOf(s), acts = [];
     const gs = growSpeed(s);
     f.plots.forEach(p => { if (p.st === 'grow') { p.t += dt * gs; if (p.t >= cropOf(p.crop).time) p.st = 'ripe'; } });
+    tickAnimals(s, dt, noBots, acts);
     if (noBots) return acts;
     BOTS.forEach(b => {
       const lv = f.bots[b.id] || 0; if (!lv) return;
@@ -415,6 +417,97 @@
     });
     return acts;
   }
+
+  // ---------- Tierhof (Nico, v0.8.7): Kühe, Schafe, Schweine, Hühner ----------
+  // Ablauf je Tier: hungrig → füttern → durstig → tränken → produziert (Timer) → ernten (melken, scheren, Trüffel, Eier)
+  // Besseres Futter (teurer) verkürzt die Zeit. Tierhof-Bots sind teuer und arbeiten in allen Ställen.
+  const ANIMALS = [
+    { id: 'kuh',     name: 'Kühe',     one: 'Kuh',     food: 'heu',     prod: 'milch',    pName: 'Milch',   verb: 'Melken',         time: 300, sell: 7,   buy: 12 },
+    { id: 'schaf',   name: 'Schafe',   one: 'Schaf',   food: 'heu',     prod: 'wolle',    pName: 'Wolle',   verb: 'Scheren',        time: 240, sell: 7,   buy: 30 },
+    { id: 'schwein', name: 'Schweine', one: 'Schwein', food: 'abfall',  prod: 'trueffel', pName: 'Trüffel', verb: 'Trüffel suchen', time: 360, sell: 13,  buy: 70 },
+    { id: 'huhn',    name: 'Hühner',   one: 'Huhn',    food: 'koerner', prod: 'ei',       pName: 'Eier',    verb: 'Eier sammeln',   time: 150, sell: 6.5, buy: 140 },
+  ];
+  const PEN_MAX = 6, FEED_PACK = 5;
+  const FEED_TIER = [ // Tempo ×sp, Preis je Portion (in Schüssen), Freischalten
+    { sp: 1, cost: 0.25, unlock: 0 }, { sp: 1.4, cost: 0.6, unlock: 25 }, { sp: 2, cost: 1.2, unlock: 90 }, { sp: 2.8, cost: 2.2, unlock: 300 }, { sp: 4, cost: 3.6, unlock: 900 },
+  ];
+  const FEED_NAMES = {
+    heu: ['Heu', 'Kleeheu', 'Kräuterheu', 'Luzerne', 'Goldheu'],
+    abfall: ['Küchenreste', 'Gemüseabfall', 'Obstreste', 'Kartoffelbrei', 'Festmahl-Reste'],
+    koerner: ['Körner', 'Maisschrot', 'Weizenmix', 'Sonnenblumenkerne', 'Goldkörner'],
+  };
+  const FOOD_NAME = { heu: 'Heu', abfall: 'Abfall', koerner: 'Körner' };
+  const ABOTS = [
+    { id: 'fuetter', name: 'Fütter-Bot',   base: 120, desc: 'füttert hungrige Tiere (braucht Futter)' },
+    { id: 'traenk',  name: 'Tränk-Bot',    base: 90,  desc: 'tränkt durstige Tiere' },
+    { id: 'hirte',   name: 'Hirten-Bot',   base: 220, desc: 'melkt, schert, sucht Trüffel und sammelt Eier' },
+    { id: 'futter',  name: 'Futter-Bot',   base: 160, desc: 'kauft das gewählte Futter nach' },
+  ];
+  const animalOf = id => ANIMALS.find(a => a.id === id);
+  const feedId = (food, k) => food + k;
+  const feedName = (food, k) => FEED_NAMES[food][k];
+  function penOf(s, id) { const f = farmOf(s); if (!f.pens) f.pens = {}; return f.pens[id] || (f.pens[id] = { list: [] }); }
+  function feedState(s) { const f = farmOf(s); if (!f.fs) f.fs = { stock: {}, open: { heu0: true, abfall0: true, koerner0: true }, sel: { heu: 0, abfall: 0, koerner: 0 } }; return f.fs; }
+  const animalCost = (s, id) => Math.round(animalOf(id).buy * fUnit(s) * Math.pow(1.9, penOf(s, id).list.length));
+  const feedCost = (s, food, k) => Math.max(1, Math.round(FEED_TIER[k].cost * FEED_PACK * fUnit(s)));
+  const feedUnlockCost = (s, food, k) => Math.round(FEED_TIER[k].unlock * fUnit(s) * (food === 'heu' ? 1 : food === 'abfall' ? 1.5 : 2));
+  const aBotCost = (s, id) => { const b = ABOTS.find(x => x.id === id), lv = farmOf(s).bots[id] || 0; return Math.round(b.base * fUnit(s) * Math.pow(2.4, lv)); };
+  const animalTime = (s, an, sp) => an.time / (sp || 1) / (1 + 0.15 * W(s, 'ewig'));
+  function buyAnimal(s, id) { const p = penOf(s, id), c = animalCost(s, id); if (p.list.length >= PEN_MAX || s.gold < c) return false; s.gold -= c; p.list.push({ st: 'hungry', t: 0, sp: 1, k: p.list.length }); return true; }
+  function buyFeed(s, food, k, packs) { const fs = feedState(s), c = feedCost(s, food, k) * (packs || 1); if (!fs.open[feedId(food, k)] || s.gold < c) return false; s.gold -= c; const id = feedId(food, k); fs.stock[id] = (fs.stock[id] || 0) + FEED_PACK * (packs || 1); return true; }
+  function unlockFeed(s, food, k) { const fs = feedState(s), id = feedId(food, k), c = feedUnlockCost(s, food, k); if (fs.open[id] || s.gold < c) return false; s.gold -= c; fs.open[id] = true; fs.sel[food] = k; return true; }
+  function buyABot(s, id) { const f = farmOf(s), c = aBotCost(s, id); if ((f.bots[id] || 0) >= 5 || s.gold < c) return false; s.gold -= c; f.bots[id] = (f.bots[id] || 0) + 1; return true; }
+  // Handgriff am Tier (Tippen): macht den nächsten nötigen Schritt
+  function animalAct(s, id, i) {
+    const an = animalOf(id), a = penOf(s, id).list[i]; if (!a) return null;
+    const fs = feedState(s);
+    if (a.st === 'hungry') { const k = fs.sel[an.food], fid = feedId(an.food, k); if (!(fs.stock[fid] > 0)) return { err: 'feed', food: an.food, k }; fs.stock[fid]--; a.st = 'thirsty'; a.sp = FEED_TIER[k].sp; a.fk = k; return { act: 'feed', k }; }
+    if (a.st === 'thirsty') { a.st = 'grow'; a.t = 0; return { act: 'drink' }; }
+    if (a.st === 'ready') { const f = farmOf(s); f.grain[an.prod] = (f.grain[an.prod] || 0) + 1; a.st = 'hungry'; a.t = 0; a.n = (a.n || 0) + 1; return { act: 'collect', prod: an.prod }; }
+    // Streicheln: +4 % Fortschritt
+    if (a.st === 'grow') { const T = animalTime(s, an, a.sp); a.t = Math.min(T, a.t + T * 0.04); if (a.t >= T) a.st = 'ready'; return { act: 'pet' }; }
+    return { act: 'wait' };
+  }
+  function penTodo(s, id) {
+    const f = s.farm; if (!f || !f.pens || !f.pens[id]) return [];
+    const an = animalOf(id), L = f.pens[id].list, b = k => (f.bots[k] || 0) > 0, n = st => L.filter(a => a.st === st).length, out = [];
+    const hu = n('hungry'), th = n('thirsty'), rd = n('ready'), fs = feedState(s), stock = fs.stock[feedId(an.food, fs.sel[an.food])] || 0;
+    if (rd && !b('hirte')) out.push({ k: 'a-' + id + '-ready', icon: '✨', txt: rd + ' ' + (rd > 1 ? an.name : an.one) + ': ' + an.verb });
+    if (th && !b('traenk')) out.push({ k: 'a-' + id + '-thirsty', icon: '💧', txt: th + ' ' + (th > 1 ? an.name : an.one) + ' tränken' });
+    if (hu && !stock && !b('futter')) out.push({ k: 'a-' + id + '-feed', icon: '🛒', txt: feedName(an.food, fs.sel[an.food]) + ' leer, nachkaufen' });
+    else if (hu && !b('fuetter')) out.push({ k: 'a-' + id + '-hungry', icon: '🍽️', txt: hu + ' ' + (hu > 1 ? an.name : an.one) + ' füttern' });
+    return out;
+  }
+  function tickAnimals(s, dt, noBots, acts) {
+    const f = s.farm; if (!f || !f.pens) return;
+    ANIMALS.forEach(an => { const p = f.pens[an.id]; if (!p) return; p.list.forEach(a => { if (a.st === 'grow') { a.t += dt; if (a.t >= animalTime(s, an, a.sp)) a.st = 'ready'; } }); });
+    if (noBots) return;
+    const fs = feedState(s);
+    ABOTS.forEach(b => {
+      const lv = f.bots[b.id] || 0; if (!lv) return;
+      f.botT[b.id] = (f.botT[b.id] || 0) + dt;
+      let guard = 0;
+      while (f.botT[b.id] >= botEvery(lv) && guard++ < 50) {
+        f.botT[b.id] -= botEvery(lv);
+        if (b.id === 'futter') {
+          let did = false;
+          ['heu', 'abfall', 'koerner'].forEach(food => {
+            const need = ANIMALS.filter(an => an.food === food).reduce((x, an) => x + ((f.pens[an.id] && f.pens[an.id].list.filter(a => a.st === 'hungry').length) || 0), 0), k = fs.sel[food], have = fs.stock[feedId(food, k)] || 0;
+            if (need > have) { const packs = Math.ceil((need - have) / FEED_PACK); if (buyFeed(s, food, k, packs)) { did = true; acts.push({ bot: b.id, pen: null, feed: packs * FEED_PACK }); } }
+          });
+          if (!did) { f.botT[b.id] = Math.min(f.botT[b.id], botEvery(lv)); break; }
+          continue;
+        }
+        const want = b.id === 'fuetter' ? 'hungry' : b.id === 'traenk' ? 'thirsty' : 'ready';
+        let hit = null;
+        for (const an of ANIMALS) { const p = f.pens[an.id]; if (!p) continue; const i = p.list.findIndex(a => a.st === want && !(want === 'hungry' && !(fs.stock[feedId(an.food, fs.sel[an.food])] > 0))); if (i >= 0) { hit = [an.id, i]; break; } }
+        if (!hit) { f.botT[b.id] = Math.min(f.botT[b.id], botEvery(lv)); break; }
+        const r = animalAct(s, hit[0], hit[1]); if (r && r.act) acts.push({ bot: b.id, pen: hit[0], i: hit[1], act: r.act, prod: r.prod });
+      }
+    });
+  }
+  const PRODS = ANIMALS.map(a => a.prod);
+  const goodSell = (s, id) => (PRODS.includes(id) ? ANIMALS.find(a => a.prod === id).sell : cropOf(id).sell) * fUnit(s) * (1 + P.wsDaumen * W(s, 'daumen'));
 
   // ---------- Zustand ----------
   function newState(meta) {
@@ -611,6 +704,6 @@
     return nf(n / 1e9, 2) + ' Mrd.';
   }
 
-  root.JS = { plotAge, ammoDesc, FERT_MAX, growSpeed, fertCost, buyFert, farmTodo, CROPS, BOTS, FARM_MAX, SEED_PACK, farmOf, cropOf, seedCost, sellPrice, plotCost, cropCost, botCost, farmAct, grainValue, farmSell, buySeeds, buyPlot, buyCrop, buyBot, tickFarm, W, AMMO, AMMO_PACK, ammoCost, buyAmmo, takeAmmo, goldUnit, SHRINE, shrineSum, shrineOffers, shrineCost, buyShrine, rerollCost, rerollShrines, shrineText, trainBonus, trainReward, WORKSHOP, wsList, wsBuy, wsCost, splitterFor, jumpPreview, jumpUnlocked, rebirth, migrate, newMeta, startGold, workers, P, LINES, AGES, MATS, OBS, CHALLENGES, newState, stats, quality, shotGold, obsState, obsDone, nextBlocking, ageObstaclesDone,
+  root.JS = { ANIMALS, PEN_MAX, FEED_PACK, FEED_TIER, FOOD_NAME, ABOTS, animalOf, feedId, feedName, penOf, feedState, animalCost, feedCost, feedUnlockCost, aBotCost, animalTime, buyAnimal, buyFeed, unlockFeed, buyABot, animalAct, penTodo, goodSell, plotAge, ammoDesc, FERT_MAX, growSpeed, fertCost, buyFert, farmTodo, CROPS, BOTS, FARM_MAX, SEED_PACK, farmOf, cropOf, seedCost, sellPrice, plotCost, cropCost, botCost, farmAct, grainValue, farmSell, buySeeds, buyPlot, buyCrop, buyBot, tickFarm, W, AMMO, AMMO_PACK, ammoCost, buyAmmo, takeAmmo, goldUnit, SHRINE, shrineSum, shrineOffers, shrineCost, buyShrine, rerollCost, rerollShrines, shrineText, trainBonus, trainReward, WORKSHOP, wsList, wsBuy, wsCost, splitterFor, jumpPreview, jumpUnlocked, rebirth, migrate, newMeta, startGold, workers, P, LINES, AGES, MATS, OBS, CHALLENGES, newState, stats, quality, shotGold, obsState, obsDone, nextBlocking, ageObstaclesDone,
     upgCost, upgList, canAfford, buy, tapPower, upgradesDone, canAgeUp, ageUp, resInfo, tap, resAction, tickRes, canTrade, tradeRate, trade, neededMats, offline, bonusText, chBonus, chalFor, ageRange, partLevel, partPos, fmtKm, fmtNum };
 })(typeof window !== 'undefined' ? window : globalThis);

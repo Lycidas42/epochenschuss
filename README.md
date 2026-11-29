@@ -88,6 +88,8 @@ Eigene Ansicht: Zielscheiben und Puppen auf dem Übungsplatz abschießen. Jedes 
 
 Zweite Welt, umschaltbar oben. Per Hand **säen, gießen, ernten** (Beet antippen), Ernte am Marktstand **verkaufen** (viel Gold). Wachsende Beete antippen pflegt sie (Hacke) und beschleunigt das Wachstum um 6 % je Tipp. Kaufen: Saatgut (5er-Packs), neue Beete (3 bis 20, jedes deutlich teurer, ab Beet 7 erst in späteren Zeitaltern, das letzte erst in der Zukunft), neue Sorten (Weizen, Mais, Kürbis, Sonnenblume, Goldähre; länger wachsend, aber lohnender) Bots (Säe-, Gieß-, Ernte-, Händler-Bot und Saatgut-Bot, der das gewählte Saatgut nachkauft) und 🧪 Dünger (5 Stufen, je +30 % Wachstumstempo). Pflanzen wachsen auch offline, Bots arbeiten nur bei offenem Spiel. Die Farm gehört zum Lauf und ist nach einem Zeitsprung weg. Ein roter Zähler am Farm-Tab (auch aus der Kanonen-Ansicht sichtbar) zeigt, wenn etwas zu tun ist: verkaufen, ernten, gießen, säen oder Saatgut nachkaufen. Schritte, die ein gekaufter Bot übernimmt, zählen nicht. In der Farm steht die Liste unter „Zu tun“.
 
+**Tierhof** (v0.8.7): Über der Farm-Ansicht wechselt man zwischen 🌾 Felder, 🐄 Kühe, 🐑 Schafe, 🐖 Schweine und 🐔 Hühner, jede mit eigener Szene (Kuhstall, Schäferhütte mit Steinmauer, Schweinestall mit Schlamm, Hühnerstall auf Stelzen). Je Stall bis 6 Tiere, jedes weitere teurer. Ablauf je Tier: **füttern → tränken → warten → ernten** (melken, scheren, Trüffel suchen, Eier sammeln); wartende Tiere antippen (streicheln) bringt +4 % Fortschritt. Futter: Kühe und Schafe fressen Heu, Schweine Abfall, Hühner Körner. Am Anfang dauert es lange (Kuh 5 min), bessere Futtersorten (5 Stufen je Futterart, z. B. Heu, Kleeheu, Kräuterheu, Luzerne, Goldheu) kosten mehr, machen die Tiere aber bis zu 4× schneller. Futter kauft man in 5er-Packs, später übernimmt das der Futter-Bot. Teure Tierhof-Bots arbeiten in allen Ställen: Fütter-, Tränk-, Hirten-Bot (erntet) und Futter-Bot. Produkte landen im selben Lager wie die Ernte, der Händler-Bot verkauft alles. Rote Zähler an den Stall-Knöpfen zeigen, wo etwas zu tun ist.
+
 ## Zeitsprung (Rebirth)
 
 Sobald ein Zeitsprung möglich ist, reißt ein Zeitriss mit Portal im Himmel auf. Der Zeitsprung selbst ist eine Raketenshow: Der Schütze läuft zur Rakete, steigt ein, Countdown, und die Rakete verschwindet als Punkt im Himmel (antippen überspringt).
@@ -129,6 +131,7 @@ Das Grundspiel ist bewusst härter, damit der Zeitsprung der Kern ist. Stand Run
 | `render.js` | Grafik (Canvas 2D): Kanonen, Schütze, Hindernisse, Vogel, Himmel, Ereignisse, Munition, Schreine, Training, Aufstiegs-Show, Zeitriss und Rakete |
 | `res-render.js` | Ressourcen-Ansicht: Abbaustellen, Ressourcen-Grafiken, Tippbewegungen, Arbeiter, Lager |
 | `farm-render.js` | Farm-Ansicht: Beete, Bauer, Bots, Scheune, Markt |
+| `animal-render.js` | Tierhof: Ställe für Kühe, Schafe, Schweine, Hühner mit Trögen, Tränken, Tieren und Bots |
 | `tools/sim.js` | Bot-Simulation für das Balancing (`HIT=0.5 TAPS=3 node tools/sim.js`) |
 | `tools/sim-rebirth.js` | Bot-Simulation mit Zeitsprüngen (`STALL=8 node tools/sim-rebirth.js`) |
 | `docs/rebirth-konzept.md` | Konzept Zeitsprung / Zeitwerkstatt |
