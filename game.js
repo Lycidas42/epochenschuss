@@ -4,7 +4,7 @@
   const J = window.JS;
   const $ = q => document.querySelector(q);
   const SAVE = 'jushoot-v2', SCORES = 'jushoot-scores';
-  const VERSION = '0.8.8'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
+  const VERSION = '0.8.9'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
   const G = 9.81e-3; // km/s²
 
   // ---------- Speichern ----------
@@ -98,6 +98,7 @@
       const c = chal.c; let xm = 0, ym = 0;
       if (c.type === 'ground') { xm = c.at * (1 + (c.move || 0)) * 1.2; ym = c.at * 0.3; }
       else if (c.type === 'tower') { xm = chal.tower.end * 1.25; ym = Math.max(chal.tower.top * 1.5, xm * 0.25); }
+      else if (c.type === 'bounce') { xm = c.at * (1 + c.move) * 1.25; c.targets.forEach(t => { xm = Math.max(xm, t[0] * 1.15); }); ym = c.ceil * 1.12; }
       else c.targets.forEach(t => { xm = Math.max(xm, t[0] * (1 + (c.move || 0)) * 1.15); ym = Math.max(ym, Math.max(t[1], t[3] || 0) * 1.35); });
       return fitScale(xm, ym);
     }
@@ -114,6 +115,9 @@
     if (e && e.type === 'plant') yMax = Math.max(yMax, e.h * 1.6);
     if (e.type === 'portal') { xMax = Math.max(xMax, e.bx * 1.1); yMax = Math.max(yMax, e.by * 1.4); }
     if (e.type === 'tornado') { xMax = Math.max(xMax, e.at * 1.15); yMax = Math.max(yMax, e.h * 1.15); }
+    if (e.type === 'trampolin') xMax = Math.max(xMax, e.at * 1.12);
+    if (e.type === 'regenbogen') { xMax = Math.max(xMax, (e.cx + e.R) * 1.08); yMax = Math.max(yMax, e.R * 1.2); }
+    if (e.type === 'ufo') { xMax = Math.max(xMax, e.dx * 1.1); yMax = Math.max(yMax, e.y * 1.3); }
     if (e.type === 'comet' && !e.got) { xMax = Math.max(xMax, e.x0 * 0.9); yMax = Math.max(yMax, e.y0 * 1.1); }
     }
     return fitScale(xMax, yMax);
@@ -166,6 +170,10 @@
     { type: 'giant',       w: 2, good: true,  icon: '🪨', name: 'Riesenkugel',  desc: 'riesige Kugel: ×2,5 Schaden an Hindernissen' },
     { type: 'night',       w: 2, good: null,  icon: '🌑', name: 'Sternennacht', desc: 'stockdunkel, aber Sterne bringen ×3 Gold' },
     { type: 'comet',       w: 2, good: true,  icon: '☄️', name: 'Sternschnuppe', desc: 'zieht über den Himmel: treffen = viel Gold' },
+    // Runde 7 (Nico): mehr Ereignisse
+    { type: 'trampolin',   w: 2, good: true,  icon: '🤸', name: 'Trampolin',    desc: 'darauf landen = großer Sprung nach vorn' },
+    { type: 'regenbogen',  w: 2, good: true,  icon: '🌈', name: 'Regenbogen',   desc: 'durch den Bogen fliegen = doppeltes Gold' },
+    { type: 'ufo',         w: 2, good: true,  icon: '🛸', name: 'UFO',          desc: 'Traktorstrahl trägt die Kugel ein Stück mit' },
   ];
   let eventCool = 0;
   // Mehrere Ereignisse gleichzeitig (Nico): bis zu 2, nie zweimal dieselbe Art
@@ -212,6 +220,14 @@
       e.bx = Math.max(e.ax + lim * 0.06, Math.min(e.ax + lim * 0.32, cap)); e.by = e.ay * 1.15;
     } else if (ev.type === 'tornado') {
       e.at = lim * (0.3 + 0.4 * Math.random()); e.w = lim * 0.035; e.h = lim * 0.38;
+    } else if (ev.type === 'trampolin') {
+      e.at = lim * (0.35 + 0.4 * Math.random()); e.w = lim * 0.04; e.boing = 0;
+    } else if (ev.type === 'regenbogen') {
+      e.cx = lim * (0.3 + 0.35 * Math.random()); e.R = lim * (0.12 + 0.06 * Math.random()); e.band = e.R * 0.2;
+    } else if (ev.type === 'ufo') { // Abwurfpunkt nie hinter dem nächsten Sperr-Hindernis
+      const blk = J.nextBlocking(s), cap = blk ? blk.at * 0.92 : lim * 1.5;
+      e.x = Math.min(lim * (0.25 + 0.3 * Math.random()), cap * 0.5); e.y = lim * (0.16 + 0.1 * Math.random()); e.w = lim * 0.035; e.curX = e.x;
+      e.dx = Math.max(e.x + lim * 0.05, Math.min(e.x + lim * 0.35, cap));
     } else if (ev.type === 'comet') {
       e.x0 = lim * 1.05; e.y0 = lim * 0.36; e.vx = -lim * 0.13; e.vy = -lim * 0.04; e.per = 6; e.r = lim * 0.03;
     }
@@ -225,7 +241,7 @@
       e.left--;
       if (e.left <= 0 || e.got) { ended = true; toast(e.icon + ' ' + e.name + ' ist vorbei'); return false; }
       if (e.clouds) e.clouds.forEach(cl => { cl.hit = false; });
-      e.ate = 0; return true;
+      e.ate = 0; if (e.type === 'ufo') e.curX = e.x; return true;
     });
     if (ended) { eventCool = 1; return; }
     spawnEvent();
@@ -395,7 +411,14 @@
   function flightStep(dt) {
     const b = view.ball;
     const steps = 12, h = dt * shot.ts / steps;
-    for (let k = 0; k < steps && phase === 'flight'; k++) {
+    const carry = shot.ufo && !shot.ufo.done && evOf('ufo');
+    if (carry) { // UFO trägt die Kugel: hochziehen, mitfliegen, abwerfen
+      const u = shot.ufo, e = carry; u.t += dt;
+      if (u.t < 0.5) { const k = u.t / 0.5; b.x = u.sx + (e.x - u.sx) * k; b.y = u.sy + (e.y * 0.9 - u.sy) * k; b.vx = 0; b.vy = 0; }
+      else { const k = Math.min(1, (u.t - 0.5) / 0.9), sm = k * k * (3 - 2 * k); e.curX = e.x + (e.dx - e.x) * sm; b.x = e.curX; b.y = e.y * 0.9;
+        if (k >= 1) { u.done = true; b.vx = shot.v0 * 0.35; b.vy = 0; const [sx, sy] = toScreen(b.x, b.y); floatText(sx, sy - 24, 'Abgeworfen!', '#b6ff9a', 15); } }
+    }
+    for (let k = 0; k < (carry ? 0 : steps) && phase === 'flight'; k++) {
       const vy0 = b.vy;
       b.vy -= shot.g * h; b.vx += shot.wind * h;
       if (shot.ammo === 'rakete' && !shot.boosted && vy0 > 0 && b.vy <= 0) { shot.boosted = b.boosted = true; b.vx *= 1.6; b.vy = shot.v0 * 0.14; const [rx, ry] = toScreen(b.x, b.y); burst(rx, ry, '#ff8a3d', 24); floatText(rx, ry - 26, '🚀 Raketenschub!', '#ffb347', 16); sfx('boost'); view.shake = Math.max(view.shake, 0.15); }
@@ -445,6 +468,16 @@
         shot.twisted = true; e.spin = 1; b.vy = Math.max(b.vy, 0) + shot.v0 * 0.5; b.vx *= 0.72;
         const [sx, sy] = toScreen(b.x, b.y); floatText(sx, sy - 26, 'Wirbelsturm! Hoch hinaus', '#c8e6ff', 16); sfx('boost');
       }
+      if (e.type === 'trampolin' && !shot.tramp && b.y <= 0 && b.vy < 0 && Math.abs(b.x - e.at) <= Math.max(e.w, 10 / view.scale)) {
+        shot.tramp = true; e.boing = 1; b.y = 1e-6; b.vy = Math.abs(b.vy) * 0.9 + shot.v0 * 0.12; b.vx = Math.max(b.vx * 1.15, shot.v0 * 0.35);
+        const [sx, sy] = toScreen(e.at, 0); floatText(sx, sy - 40, 'Trampolin! Boing!', '#7ff6ff', 16); burst(sx, sy - 6, '#4bb8ff', 14); sfx('boost');
+      }
+      if (e.type === 'regenbogen' && !shot.rainbow && b.y > 0 && Math.abs(Math.hypot(b.x - e.cx, b.y) - e.R) < Math.max(e.band * 0.5, 8 / view.scale)) {
+        shot.rainbow = true; const [sx, sy] = toScreen(b.x, b.y); floatText(sx, sy - 24, '🌈 Regenbogen! Gold ×2', '#fff3a0', 16); ['#ff5a5a', '#ffd23f', '#5ee07a', '#4bb8ff', '#b58cff'].forEach(cl => burst(sx, sy, cl, 5)); sfx('perfect');
+      }
+      if (e.type === 'ufo' && !shot.ufo && b.y > 0 && b.y < e.y && Math.abs(b.x - e.x) < Math.max(e.w, 12 / view.scale)) {
+        shot.ufo = { t: 0, sx: b.x, sy: b.y }; const [sx, sy] = toScreen(b.x, b.y); floatText(sx, sy - 24, '🛸 Vom UFO geschnappt!', '#b6ff9a', 16); sfx('boost');
+      }
       if (e.type === 'comet' && !e.got) { const p = cometPos(e); if (Math.hypot(b.x - p.x, b.y - p.y) < Math.max(e.r, 14 / view.scale)) {
         e.got = true; const g = 6 * J.shotGold(s, Math.max(shot.predD, 0.05)); shot.bonus += g; const [sx, sy] = toScreen(p.x, p.y);
         floatText(sx, sy - 22, 'Sternschnuppe! +' + J.fmtNum(g) + ' Gold', '#fff3a0', 17); burst(sx, sy, '#fff3a0', 22); burst(sx, sy, '#7ff6ff', 12); sfx('perfect'); } }
@@ -453,7 +486,17 @@
         const [sx, sy] = toScreen(e.at, 0); floatText(sx, sy - 40, 'Maulwurf! Hoch damit!', '#7ff6ff', 16); burst(sx, sy - 4, '#8a5a2b', 16); sfx('boost');
       }
       }
+      if (chal && chal.pad) { // Sprungbrett und Decke
+        const g = chal.pad, c2 = chal.c;
+        const top = 22 / view.scale;
+        if (!shot.padUsed && b.y <= top && b.vy < 0 && Math.abs(b.x - g.x) <= Math.max(g.w, 14 / view.scale)) {
+          shot.padUsed = true; g.boing = 1; b.y = top; b.vy = Math.sqrt(2 * shot.g * c2.ceil * 1.25); b.vx *= 0.08;
+          const [sx, sy] = toScreen(b.x, 0); floatText(sx, sy - 40, 'Katapult! Nach oben!', '#7ff6ff', 16); burst(sx, sy - 6, '#ffd23f', 16); sfx('boost'); view.shake = Math.max(view.shake, 0.2);
+        }
+        if (b.y >= c2.ceil - 4 / view.scale && b.vy > 0) { b.y = c2.ceil - 4 / view.scale; b.vy = -Math.abs(b.vy) * 0.35; const [sx, sy] = toScreen(b.x, b.y); burst(sx, sy, '#c9b8a0', 10); sfx('hit'); }
+      }
       if (chal && chal.targets) chal.targets.forEach(t => {
+        if (chal.pad && !shot.padUsed) return; // Deckenziele zählen nur nach dem Katapult
         if (t.hit || Math.hypot(b.x - t.x, b.y - t.y) > Math.max(t.r, 8 / view.scale) + 5 / view.scale) return;
         t.hit = true; const [sx, sy] = toScreen(t.x, t.y); burst(sx, sy, '#ffffff', 14); floatText(sx, sy - 18, 'Treffer!', '#5ee07a', 16); sfx('star');
       });
@@ -506,7 +549,7 @@
     if (e && !e.got && Math.abs(d - e.at) <= e.w) {
       e.got = true; const g = 10 * J.shotGold(s, d); shot.bonus += g; floatText(lx, view.groundY - 90, 'Schatz! +' + J.fmtNum(g) + ' Gold', '#ffd23f', 17); sfx('perfect');
     }
-    const total = (J.shotGold(s, d) + shot.starGold + shot.birdGold + shot.bonus) * (shot.ammo === 'gold' ? 3 + J.W(s, 'goldguss') : 1) * (evOf('goldrush') ? 2 : 1);
+    const total = (J.shotGold(s, d) + shot.starGold + shot.birdGold + shot.bonus) * (shot.ammo === 'gold' ? 3 + J.W(s, 'goldguss') : 1) * (evOf('goldrush') ? 2 : 1) * (shot.rainbow ? 2 : 1);
     s.gold += total; s.shots++;
     const wasOpen = J.jumpUnlocked(s), couldJump = J.jumpPreview(s).can;
     const newRec = d > s.runRec;
@@ -570,7 +613,7 @@
     const c0 = J.CHALLENGES.find(x => x.id === id);
     if (!c0 || phase !== 'idle' || s.age < c0.minAge || s.ch[c0.id]) return;
     const c = J.chalFor(s, c0);
-    chal = { c, used: 0, targets: c.type === 'fly' ? c.targets.map(t => ({ x: t[0], y: t[1], bx: t[0], by: t[1], kind: t[2] || null, hi: t[3], r: c.r, hit: false, ph: Math.random() * 6 })) : null,
+    chal = { c, used: 0, pad: c.type === 'bounce' ? { at: c.at, w: c.w, x: c.at, move: c.move, sp: c.sp, ph: Math.random() * 6, boing: 0 } : null, targets: c.type === 'fly' || c.type === 'bounce' ? c.targets.map(t => ({ x: t[0], y: t[1], bx: t[0], by: t[1], kind: t[2] || null, hi: t[3], r: c.r, hit: false, ph: Math.random() * 6 })) : null,
       ground: c.type === 'ground' ? { at: c.at, w: c.w, x: c.at, move: c.move || 0, sp: c.sp || 1, ph: Math.random() * 6 } : null };
     if (c.type === 'tower') { // Turm aus Teilen: jedes Teil hält etwas mehr aus als ein normaler Treffer
       const u = c.u, hp = c.hpF * J.stats(s).dmg;
@@ -616,6 +659,7 @@
     const c = chal.c;
     const gx = chal.ground ? chal.ground.x : 0;
     const ok = c.type === 'ground' ? Math.abs(d - gx) <= c.w : c.type === 'tower' ? chal.hp.every(h => h <= 0) : chal.targets.every(t => t.hit);
+    if (c.type === 'bounce' && !shot.padUsed) floatText(toScreen(d, 0)[0], view.groundY - 70, 'Sprungbrett verfehlt', '#ffb3aa', 16);
     if (c.type === 'ground') floatText(toScreen(d, 0)[0], view.groundY - 70, ok ? 'Volltreffer!' : (d < gx ? 'Zu kurz' : 'Zu weit') + ' (' + J.fmtKm(Math.abs(d - gx)) + ')', ok ? '#5ee07a' : '#ffb3aa', 16);
     if (ok) {
       s.ch[c.id] = true; save(); sfx('up');
@@ -642,8 +686,9 @@
     if (stageView === 'res') for (const id in got) { const i = J.MATS.findIndex(m => m.id === id); if (tiles[i]) tiles[i].pop(i, got[id], true); }
     jumpPlayer(); view.act = Math.max(0, (view.act || 0) - dt * 2.2); if (view.pose === 'fire' && view.act <= 0) view.pose = 'idle';
     if (phase === 'aim' && view.bar) { view.bar.t += dt * J.stats(s).barSpeed; const f = view.bar.t % 2; view.bar.pos = f < 1 ? f : 2 - f; }
-    if (chal && chal.targets) chal.targets.forEach(t => { if (t.kind === 'lift') { t.y = t.by + (t.hi - t.by) * (0.5 + 0.5 * Math.sin(view.time * 1.25 + t.ph)); return; } if (t.kind) return; if (!t.hit) { t.x = t.bx * (1 + (chal.c.move || 0) * Math.sin(view.time * 0.9 + t.ph)); if (chal.c.moveY) t.y = t.by * (1 + chal.c.moveY * Math.sin(view.time * 1.6 + t.ph * 2)); } });
+    if (chal && chal.targets) chal.targets.forEach(t => { if (t.kind === 'lift') { t.y = t.by + (t.hi - t.by) * (0.5 + 0.5 * Math.sin(view.time * 1.25 + t.ph)); return; } if (t.kind) return; if (!t.hit) { t.x = t.bx * (1 + (chal.pad ? chal.c.tmove || 0 : chal.c.move || 0) * Math.sin(view.time * 0.9 + t.ph)); if (chal.c.moveY) t.y = t.by * (1 + chal.c.moveY * Math.sin(view.time * 1.6 + t.ph * 2)); } });
     if (chal && chal.ground && chal.ground.move && !(phase === 'land' && shot && shot.inChal)) { const g = chal.ground; g.x = g.at * (1 + g.move * Math.sin(view.time * g.sp + g.ph)); }
+    if (chal && chal.pad) { const g = chal.pad; g.x = g.at * (1 + g.move * Math.sin(view.time * g.sp + g.ph)); g.boing = Math.max(0, g.boing - dt * 1.6); }
     if (chal && chal.tower) { const o = chal.tower; o.parts.forEach((p, i) => { const tg = J.partLevel(o, chal.hp, i); chal.ys[i] = chal.ys[i] < tg ? tg : Math.max(tg, chal.ys[i] - o.u * 14 * dt); }); chal.hit.forEach((v, i, a) => { a[i] = Math.max(0, (v || 0) - dt * 2); }); }
     if (phase === 'flight') flightStep(dt);
     if (phase === 'ageup' && view.ageFx) ageFxStep(dt);

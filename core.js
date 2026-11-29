@@ -149,12 +149,15 @@
     hz('stufen', 2, 'Stufenziele', [[0.35, 0, 'ground'], [0.5, 0.15, 'post'], [0.65, 0.25, 'post'], [0.8, 0.02, 'lift', 0.12]], 0.028, 7, { dmg: 0.10 }, 'Vier Ziele auf verschiedenen Höhen, das letzte auf einem Aufzug. 7 Schüsse.'),
     hz('aufzug', 4, 'Aufzugturm', [[0.45, 0.05, 'lift', 0.35], [0.62, 0.3, 'post'], [0.78, 0.02, 'lift', 0.18], [0.9, 0, 'ground']], 0.025, 7, { dmg: 0.15 }, 'Zwei Aufzüge, ein hohes Podest und ein Bodenziel. 7 Schüsse.'),
     hz('daecher', 7, 'Dächerjagd', [[0.4, 0.1, 'post'], [0.55, 0.28, 'post'], [0.7, 0.2, 'post'], [0.85, 0.02, 'lift', 0.1]], 0.022, 7, { gold: 0.20 }, 'Ziele auf Dächern verschiedener Höhe, eins auf einem Lastenaufzug. 7 Schüsse.'),
+    // Runde 7 (Nico): fahrendes Sprungbrett katapultiert die Kugel nach oben, dort hängt ein Ziel an der Decke
+    { id: 'katapult', minAge: 1, name: 'Katapult zur Decke', type: 'bounce', at: 0.13, w: 0.009, move: 0.3, sp: 0.8, ceil: 0.12, targets: [[0.13, 0.108]], r: 0.012, tries: 5, bonus: { dmg: 0.15 }, desc: 'Lande auf dem fahrenden Sprungbrett: es katapultiert die Kugel nach oben. Triff dort das Ziel an der Decke. 5 Versuche.' },
+    { id: 'deckensturm', minAge: 5, name: 'Deckensturm', type: 'bounce', at: 12, w: 0.7, move: 0.35, sp: 1.25, tmove: 0.05, ceil: 11, targets: [[10.2, 10.3], [13.8, 10.3]], r: 0.7, tries: 7, bonus: { gold: 0.20 }, desc: 'Ein schnelles Sprungbrett und zwei Ziele an der Decke: triff beide mit 7 Schüssen.' },
     { id: 'satellit', minAge: 8, name: 'Satellitenjagd',   type: 'fly', targets: [[500, 160], [620, 110], [700, 190], [780, 80]], r: 14, move: 0.06, tries: 6, bonus: { dmg: 0.25 }, desc: 'Triff 4 Satelliten mit 6 Schüssen.' },
   ];
   // Challenge passend zum aktuellen Zeitalter: in späteren Zeitaltern wird alles mitskaliert, damit sie spielbar bleibt
   function chalFor(s, c) {
     const k = s.age > c.minAge ? ageRange(s.age) / ageRange(c.minAge) : 1, m = x => x == null ? x : x * k;
-    return Object.assign({}, c, { k, at: m(c.at), w: m(c.w), r: m(c.r), u: m(c.u), targets: c.targets && c.targets.map(t => [t[0] * k, t[1] * k, t[2], t[3] != null ? t[3] * k : null]) });
+    return Object.assign({}, c, { k, at: m(c.at), w: m(c.w), r: m(c.r), u: m(c.u), ceil: m(c.ceil), targets: c.targets && c.targets.map(t => [t[0] * k, t[1] * k, t[2], t[3] != null ? t[3] * k : null]) });
   }
   const BONUS_NAME = { dmg: 'Schaden', range: 'Reichweite', gold: 'Gold' };
   function bonusText(b) { return Object.keys(b).map(k => '+' + Math.round(b[k] * 100) + ' % ' + BONUS_NAME[k]).join(', '); }

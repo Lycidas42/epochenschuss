@@ -46,7 +46,7 @@ Bis zu **2 Ereignisse gleichzeitig** (nie zweimal dieselbe Art), z. B. Schubvoge
 Start mit großem Hinweis in der Mitte, danach oben links eine Karte mit Symbol, Wirkung und verbleibenden Schüssen (grün = gut, rot = schlecht). Regen, Nebel und Fallwind sind auch im Bild zu sehen. Boni enden, sobald man sie eingesammelt hat.
 
 
-Rückenwind/Gegenwind, 🐾 Maulwurf (stößt Kugeln, die auf seinem Hügel landen, wieder hoch), 🌿 Schnapppflanze (fängt tief fliegende Kugeln), ⛈️ Gewitterwolken (bremsen), 🌧️ Regen (Luftwiderstand), ⬇️ Fallwind (mehr Schwerkraft), 🌫️ Nebel (keine Vorschau), 💰 Schatzkiste am Boden, 🎈 Goldballon, ✨ Sternenregen, 🐦 Schubvogel (kreist sichtbar, treffen = Mega-Schub, endet nach dem Treffer). Neu in Runde 6: 🌀 Zeitportal (hineinfliegen = Sprung nach vorn, Ausgang nie hinter dem nächsten Sperr-Hindernis), 🌪️ Wirbelsturm (schleudert die Kugel steil hoch, bremst sie aber), 🌙 Mondschwerkraft (weniger Schwerkraft), 🪙 Goldrausch (doppeltes Gold), 🪨 Riesenkugel (×2,5 Schaden an Hindernissen), 🌑 Sternennacht (dunkel mit Lichtkegel, Sterne ×3 Gold), ☄️ Sternschnuppe (bewegliches Ziel, treffen = viel Gold).
+Rückenwind/Gegenwind, 🐾 Maulwurf (stößt Kugeln, die auf seinem Hügel landen, wieder hoch), 🌿 Schnapppflanze (fängt tief fliegende Kugeln), ⛈️ Gewitterwolken (bremsen), 🌧️ Regen (Luftwiderstand), ⬇️ Fallwind (mehr Schwerkraft), 🌫️ Nebel (keine Vorschau), 💰 Schatzkiste am Boden, 🎈 Goldballon, ✨ Sternenregen, 🐦 Schubvogel (kreist sichtbar, treffen = Mega-Schub, endet nach dem Treffer). Neu in Runde 6: 🌀 Zeitportal (hineinfliegen = Sprung nach vorn, Ausgang nie hinter dem nächsten Sperr-Hindernis), 🌪️ Wirbelsturm (schleudert die Kugel steil hoch, bremst sie aber), 🌙 Mondschwerkraft (weniger Schwerkraft), 🪙 Goldrausch (doppeltes Gold), 🪨 Riesenkugel (×2,5 Schaden an Hindernissen), 🌑 Sternennacht (dunkel mit Lichtkegel, Sterne ×3 Gold), ☄️ Sternschnuppe (bewegliches Ziel, treffen = viel Gold). Neu in Runde 7: 🤸 Trampolin (darauf landen = großer Sprung nach vorn), 🌈 Regenbogen (durch den Bogen fliegen = doppeltes Gold), 🛸 UFO (Traktorstrahl schnappt die Kugel, trägt sie ein Stück und wirft sie ab; nie hinter das nächste Sperr-Hindernis).
 
 ## Challenges
 
@@ -68,6 +68,8 @@ Jederzeit spielbar, jede mit Mindest-Zeitalter und einem **dauerhaften Bonus**. 
 | Panzerzug | Industrie | auf schnell fahrendem Zug landen, 4 Versuche | +15 % Gold |
 | Bunkerknacker | Moderne | Landen auf dem Bunker, 3 Versuche | +20 % Gold |
 | Satellitenjagd | Zukunft | 4 Satelliten, 6 Schüsse | +25 % Schaden |
+| Katapult zur Decke | Bronzezeit | auf dem fahrenden Sprungbrett landen, das katapultiert die Kugel hoch; dort das Ziel an der Felsdecke treffen (zählt nur nach dem Katapult), 5 Versuche | +15 % Schaden |
+| Deckensturm | Renaissance | schnelleres Sprungbrett, zwei leicht schwingende Deckenziele, 7 Schüsse | +20 % Gold |
 
 Höhen-Challenges (Ziele am Boden, auf Podesten und auf Aufzügen, die hoch und runter fahren): Höhenparcours (Steinzeit, +10 % Gold), Stufenziele (Eisenzeit, +10 % Schaden), Aufzugturm (Mittelalter, +15 % Schaden), Dächerjagd (Moderne, +20 % Gold).
 
