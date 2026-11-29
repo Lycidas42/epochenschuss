@@ -1198,10 +1198,32 @@
     }
 
     // ---------- Spezialmunition ----------
-    function drawAmmo(id, x, y, vx, vy, t) {
+    function drawAmmo(id, x, y, vx, vy, t, boosted) {
       const ang = Math.atan2(-vy, vx);
       c.save(); c.translate(x, y);
-      if (id === 'pfeil') { // Pfeil mit Federn und Metallspitze, zeigt in Flugrichtung
+      if (id === 'feder') { // Federkugel: weiße Kugel mit zwei wehenden Federn
+        c.rotate(ang); c.fillStyle = '#f4f1ea'; c.beginPath(); c.arc(0, 0, 6.5, 0, TAU); c.fill(); c.strokeStyle = '#c9c2b0'; c.lineWidth = 1; c.stroke();
+        [-1, 1].forEach(d => { const fl = Math.sin(t * 14 + d) * 2; c.save(); c.translate(-4, d * 3); c.rotate(d * 0.35 + Math.PI); c.fillStyle = d > 0 ? '#7ff6ff' : '#ffffff'; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(8, -5 + fl, 18, fl); c.quadraticCurveTo(8, 4 + fl, 0, 0); c.fill(); c.strokeStyle = 'rgba(60,80,100,0.5)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(0, 0); c.lineTo(18, fl); c.stroke(); c.restore(); });
+      } else if (id === 'rakete') { // Rakete mit Flossen, Fenster und (nach Zündung) Flamme
+        c.rotate(ang);
+        if (boosted) { const fl = 10 + Math.random() * 8; const g = c.createLinearGradient(-10 - fl, 0, -10, 0); g.addColorStop(0, 'rgba(255,90,30,0)'); g.addColorStop(0.5, '#ff8a3d'); g.addColorStop(1, '#fff3b0'); c.fillStyle = g; c.beginPath(); c.moveTo(-10, -4); c.quadraticCurveTo(-10 - fl, 0, -10, 4); c.fill(); }
+        c.fillStyle = '#e2473b'; [-1, 1].forEach(d => { c.beginPath(); c.moveTo(-6, d * 4); c.lineTo(-12, d * 9); c.lineTo(-11, d * 3); c.fill(); });
+        const g = c.createLinearGradient(0, -5, 0, 5); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#a9b3c0'); c.fillStyle = g; c.beginPath(); c.moveTo(14, 0); c.quadraticCurveTo(8, -5.5, -10, -4.5); c.lineTo(-10, 4.5); c.quadraticCurveTo(8, 5.5, 14, 0); c.fill();
+        c.fillStyle = '#e2473b'; c.beginPath(); c.moveTo(14, 0); c.quadraticCurveTo(11, -4, 7, -4.6); c.lineTo(7, 4.6); c.quadraticCurveTo(11, 4, 14, 0); c.fill();
+        c.fillStyle = '#4bb8ff'; c.beginPath(); c.arc(1, 0, 2.2, 0, TAU); c.fill(); c.strokeStyle = '#5d6a78'; c.lineWidth = 0.8; c.stroke();
+      } else if (id === 'blitz') { // Blitzkugel: leuchtende violette Kugel mit zuckenden Blitzen
+        const pr = 0.5 + 0.5 * Math.sin(t * 20); const g = c.createRadialGradient(0, 0, 1, 0, 0, 16); g.addColorStop(0, 'rgba(230,215,255,0.9)'); g.addColorStop(1, 'rgba(181,140,255,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 16, 0, TAU); c.fill();
+        const g2 = c.createRadialGradient(-2, -2, 1, 0, 0, 7); g2.addColorStop(0, '#ffffff'); g2.addColorStop(0.5, '#b58cff'); g2.addColorStop(1, '#5a2aa0'); c.fillStyle = g2; c.beginPath(); c.arc(0, 0, 7, 0, TAU); c.fill();
+        c.strokeStyle = `rgba(255,255,255,${0.5 + 0.5 * pr})`; c.lineWidth = 1.3; for (let k = 0; k < 3; k++) { const a0 = t * 7 + k * 2.1; c.beginPath(); c.moveTo(Math.cos(a0) * 7, Math.sin(a0) * 7); c.lineTo(Math.cos(a0 + 0.3) * 11, Math.sin(a0 + 0.3) * 11); c.lineTo(Math.cos(a0 - 0.1) * 13, Math.sin(a0 - 0.1) * 13); c.lineTo(Math.cos(a0 + 0.25) * 17, Math.sin(a0 + 0.25) * 17); c.stroke(); }
+      } else if (id === 'riesen') { // Felsbrocken: kantiger Stein mit Moos und Rissen, rollt
+        c.rotate(t * 5); c.fillStyle = '#7d776c'; c.beginPath(); [[8, 0], [5, -6], [-1, -8], [-7, -5], [-8, 1], [-5, 7], [2, 8], [7, 5]].forEach(([px, py], k) => k ? c.lineTo(px, py) : c.moveTo(px, py)); c.closePath(); c.fill();
+        c.fillStyle = 'rgba(255,255,255,0.22)'; c.beginPath(); c.moveTo(-1, -8); c.lineTo(-7, -5); c.lineTo(-3, -2); c.closePath(); c.fill();
+        c.fillStyle = '#5ea83a'; c.beginPath(); c.ellipse(4, -4, 3, 1.8, 0.6, 0, TAU); c.fill(); c.strokeStyle = 'rgba(40,35,30,0.7)'; c.lineWidth = 1; c.beginPath(); c.moveTo(-2, 2); c.lineTo(2, 4); c.lineTo(1, 7); c.stroke();
+      } else if (id === 'klee') { // Glückskugel: grüne Kugel mit vierblättrigem Klee und Glitzer
+        const g = c.createRadialGradient(-2, -2, 1, 0, 0, 8); g.addColorStop(0, '#d8ffd0'); g.addColorStop(0.6, '#4fbf4a'); g.addColorStop(1, '#2a7a2a'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 7.5, 0, TAU); c.fill();
+        c.save(); c.rotate(t * 2); c.fillStyle = '#ffffff'; for (let k = 0; k < 4; k++) { c.rotate(Math.PI / 2); c.beginPath(); c.arc(0, -2.6, 2, 0, TAU); c.fill(); } c.restore();
+        const tw = Math.sin(t * 9); if (tw > 0.3) { c.fillStyle = `rgba(255,255,200,${tw})`; c.fillRect(6, -9, 1, 5); c.fillRect(4, -7, 5, 1); }
+      } else if (id === 'pfeil') { // Pfeil mit Federn und Metallspitze, zeigt in Flugrichtung
         c.rotate(ang); c.strokeStyle = '#8a5a2b'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(-16, 0); c.lineTo(10, 0); c.stroke();
         c.fillStyle = '#c4ccd9'; c.beginPath(); c.moveTo(16, 0); c.lineTo(8, -4.5); c.lineTo(8, 4.5); c.closePath(); c.fill(); c.strokeStyle = '#6d7078'; c.lineWidth = 1; c.stroke();
         c.fillStyle = '#e2473b'; [-1, 1].forEach(d => { c.beginPath(); c.moveTo(-16, 0); c.lineTo(-10, 0); c.lineTo(-14, d * 6); c.lineTo(-19, d * 6); c.closePath(); c.fill(); });
@@ -1231,48 +1253,126 @@
       }
       c.restore();
     }
-    // Schrein in der Szene: Stufen, Steinsockel, zwei Säulen mit geschwungenem Dach, Laternen und schwebendes Symbol-Licht
-    const SHR_COL = { dmg: '#ff6a2a', range: '#7ff6ff', gold: '#ffd23f', work: '#5ee07a', crit: '#b58cff' };
-    function drawShrineScene(x, gy, k, t, i) {
-      const col = SHR_COL[k] || '#fff', pr = 0.6 + 0.4 * Math.sin(t * 2.4 + i * 1.7), S = 1.05;
-      c.save(); c.translate(x, gy); c.scale(S, S);
-      // Schatten und Leuchten
-      c.fillStyle = 'rgba(0,0,0,0.22)'; c.beginPath(); c.ellipse(0, 0, 22, 4, 0, 0, TAU); c.fill();
-      const gl = c.createRadialGradient(0, -34, 2, 0, -34, 34); gl.addColorStop(0, col + '66'); gl.addColorStop(1, col + '00'); c.fillStyle = gl; c.fillRect(-36, -70, 72, 70);
-      // Stufen
-      const stone = (sx, sy, w, h, a, b) => { const g = c.createLinearGradient(0, sy, 0, sy + h); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; rr(c, sx, sy, w, h, 1.5); c.fill(); };
-      stone(-20, -5, 40, 5, '#9a958a', '#6d6a62'); stone(-16, -9, 32, 4, '#aaa59a', '#7d796f'); stone(-12, -21, 24, 12, '#b4afa3', '#837e73');
-      c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(-10, -17, 20, 1); c.fillRect(-10, -13, 20, 1);
-      // Opferschale mit Flamme
-      c.fillStyle = '#5a4a3a'; rr(c, -6, -25, 12, 4, 2); c.fill();
-      const fh = 9 + 3 * pr; c.fillStyle = col; c.beginPath(); c.moveTo(-4, -25); c.quadraticCurveTo(-5, -25 - fh * 0.6, 0, -25 - fh); c.quadraticCurveTo(5, -25 - fh * 0.6, 4, -25); c.closePath(); c.fill();
-      c.fillStyle = '#fff8e0'; c.beginPath(); c.moveTo(-1.8, -25); c.quadraticCurveTo(0, -25 - fh * 0.7, 1.8, -25); c.fill();
-      // Säulen
-      [-15, 15].forEach(px => { const g = c.createLinearGradient(px - 2.5, 0, px + 2.5, 0); g.addColorStop(0, '#7a2a1e'); g.addColorStop(0.5, '#c0392b'); g.addColorStop(1, '#6a2418'); c.fillStyle = g; c.fillRect(px - 2.5, -50, 5, 41); c.fillStyle = '#2b2b2b'; c.fillRect(px - 3.2, -12, 6.4, 3); });
-      // Querbalken und geschwungenes Dach
-      c.fillStyle = '#a8322a'; c.fillRect(-18, -43, 36, 3);
-      c.fillStyle = '#2d2a28'; c.beginPath(); c.moveTo(-24, -51); c.quadraticCurveTo(0, -55, 24, -51); c.lineTo(26, -56); c.quadraticCurveTo(0, -61, -26, -56); c.closePath(); c.fill();
-      c.fillStyle = '#c0392b'; c.beginPath(); c.moveTo(-22, -50); c.quadraticCurveTo(0, -53.5, 22, -50); c.lineTo(22, -48); c.quadraticCurveTo(0, -51.5, -22, -48); c.closePath(); c.fill();
-      // Plakette mit Farbe der Wirkung
-      c.fillStyle = '#2d2a28'; c.fillRect(-4, -48, 8, 6); c.fillStyle = col; c.fillRect(-3, -47, 6, 4);
-      // Laternen
-      [-15, 15].forEach(px => { const sw = Math.sin(t * 1.6 + px) * 1.2; c.strokeStyle = '#2b2b2b'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(px, -40); c.lineTo(px + sw, -36); c.stroke(); c.fillStyle = `rgba(255,200,110,${0.6 + 0.35 * pr})`; rr(c, px - 2.2 + sw, -36, 4.4, 5, 1.5); c.fill(); });
-      // schwebendes Symbol-Licht und aufsteigende Funken
-      const oy = -66 - 2 * Math.sin(t * 1.8 + i); c.fillStyle = col; c.globalAlpha = 0.9; c.beginPath(); c.arc(0, oy, 3.2, 0, TAU); c.fill(); c.globalAlpha = 1; c.fillStyle = '#fff'; c.beginPath(); c.arc(0, oy, 1.3, 0, TAU); c.fill();
-      for (let s2 = 0; s2 < 4; s2++) { const ph = (t * 0.5 + s2 / 4 + i * 0.13) % 1; c.globalAlpha = 1 - ph; c.fillStyle = col; c.beginPath(); c.arc(Math.sin(ph * 9 + s2) * 5, -28 - ph * 30, 1.1, 0, TAU); c.fill(); }
-      c.globalAlpha = 1; c.restore();
+    // ---------- Schreine (Runde 7, Nico: sehr detailliert): jede Art hat ihr eigenes Bauwerk ----------
+    const SHR_COL = { dmg: '#ff6a2a', range: '#7ff6ff', gold: '#ffd23f', work: '#5ee07a', crit: '#b58cff', star: '#fff3a0', farm: '#e8b04a', zone: '#7fe0c0', ammo: '#ff9a4a' };
+    const lg = (x0, y0, x1, y1, stops) => { const g = c.createLinearGradient(x0, y0, x1, y1); stops.forEach((s2, k) => g.addColorStop(k / (stops.length - 1), s2)); return g; };
+    function flame(x, y, h, col, t, ph) { const f = h * (0.85 + 0.15 * Math.sin(t * 13 + ph)); c.fillStyle = col; c.beginPath(); c.moveTo(x - h * 0.35, y); c.quadraticCurveTo(x - h * 0.45, y - f * 0.6, x + Math.sin(t * 9 + ph) * h * 0.1, y - f); c.quadraticCurveTo(x + h * 0.45, y - f * 0.6, x + h * 0.35, y); c.closePath(); c.fill(); c.fillStyle = '#fff3b0'; c.beginPath(); c.moveTo(x - h * 0.15, y); c.quadraticCurveTo(x, y - f * 0.65, x + h * 0.15, y); c.fill(); }
+    function steps(w, a, b) { // Steinsockel mit Fugen und Moos
+      [[w, 4, 0], [w - 6, 4, 4], [w - 12, 3, 8]].forEach(([sw, sh, sy], k) => { c.fillStyle = lg(0, -sy - sh, 0, -sy, [a, b]); rr(c, -sw / 2, -sy - sh, sw, sh, 1.2); c.fill(); c.fillStyle = 'rgba(0,0,0,0.2)'; for (let q = -sw / 2 + 6; q < sw / 2; q += 7) c.fillRect(q + k * 2, -sy - sh, 0.8, sh); c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(-sw / 2 + 1, -sy - sh, sw - 2, 0.8); });
+      c.fillStyle = 'rgba(94,168,58,0.8)'; c.beginPath(); c.ellipse(-w / 2 + 4, -1.5, 3, 1.5, 0, 0, TAU); c.ellipse(w / 2 - 6, -5, 2.5, 1.2, 0, 0, TAU); c.fill();
     }
-    // Schrein-Vorschau für den Shop: kleiner Steinaltar mit Symbol-Flamme in der Farbe des Effekts
-    function drawShrine(cv, k, age) {
-      const keep = c; c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 88, 88);
-      const col = { dmg: '#ff6a2a', range: '#7ff6ff', gold: '#ffd23f', work: '#5ee07a', crit: '#b58cff' }[k] || '#fff';
-      const g = c.createRadialGradient(44, 34, 2, 44, 34, 40); g.addColorStop(0, col + '88'); g.addColorStop(1, col + '00'); c.fillStyle = g; c.fillRect(0, 0, 88, 88);
-      c.fillStyle = '#6d6a62'; rr(c, 18, 66, 52, 12, 3); c.fill(); c.fillStyle = '#8d8a80'; rr(c, 24, 46, 40, 22, 3); c.fill();
-      c.fillStyle = '#a7a39a'; rr(c, 14, 40, 60, 8, 3); c.fill();
-      c.fillStyle = '#5a3a1f'; [22, 62].forEach(x => c.fillRect(x - 3, 14, 6, 28)); c.fillStyle = '#c0392b'; rr(c, 12, 10, 64, 7, 3); c.fill(); c.fillRect(16, 20, 56, 4);
-      c.fillStyle = col; c.beginPath(); c.moveTo(44, 24); c.quadraticCurveTo(54, 34, 44, 42); c.quadraticCurveTo(34, 34, 44, 24); c.fill();
-      c.fillStyle = '#fff'; c.beginPath(); c.arc(44, 36, 3, 0, TAU); c.fill();
-      c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(30, 52, 28, 2); c.fillRect(30, 58, 28, 2);
+    function roof(y, w, h, col, dark, curl) { // geschwungenes Dach mit hochgezogenen Ecken und Ziegelreihen
+      c.fillStyle = dark; c.beginPath(); c.moveTo(-w / 2 - curl, y - curl * 0.8); c.quadraticCurveTo(-w / 2 + 3, y + 1, -w / 2 + 6, y); c.lineTo(w / 2 - 6, y); c.quadraticCurveTo(w / 2 - 3, y + 1, w / 2 + curl, y - curl * 0.8); c.quadraticCurveTo(w * 0.22, y - h * 0.35, 0, y - h); c.quadraticCurveTo(-w * 0.22, y - h * 0.35, -w / 2 - curl, y - curl * 0.8); c.fill();
+      c.fillStyle = col; c.beginPath(); c.moveTo(-w / 2 + 2, y - 2); c.quadraticCurveTo(-w * 0.2, y - h * 0.4, 0, y - h + 1.5); c.quadraticCurveTo(w * 0.2, y - h * 0.4, w / 2 - 2, y - 2); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 0.7; for (let q = -3; q <= 3; q++) { c.beginPath(); c.moveTo(q * w / 8, y - 2); c.quadraticCurveTo(q * w / 14, y - h * 0.5, 0, y - h + 2); c.stroke(); }
+    }
+    const SHRINES = {
+      dmg(t, pr) { // Feuertempel: Basaltsockel, Säulen mit Feuerschalen, Altar mit großer Flamme, rotes Dach mit Drachenhörnern
+        steps(46, '#5a4a44', '#3a2e2a');
+        [-15, 15].forEach((px, k) => { c.fillStyle = lg(px - 3, 0, px + 3, 0, ['#5a1a10', '#c0392b', '#5a1a10']); c.fillRect(px - 2.8, -46, 5.6, 35); c.fillStyle = '#d9a93a'; c.fillRect(px - 3.6, -14, 7.2, 2.4); c.fillRect(px - 3.6, -46, 7.2, 2.4);
+          c.strokeStyle = 'rgba(255,200,120,0.35)'; c.lineWidth = 0.6; for (let q = 0; q < 4; q++) { c.beginPath(); c.moveTo(px - 2.8, -40 + q * 7); c.lineTo(px + 2.8, -37 + q * 7); c.stroke(); } });
+        c.fillStyle = '#3a2e2a'; rr(c, -9, -24, 18, 13, 2); c.fill(); c.fillStyle = '#d9a93a'; c.fillRect(-9, -24, 18, 2); c.fillStyle = '#ff6a2a'; c.font = '700 8px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('火', 0, -17);
+        c.fillStyle = '#2b2422'; c.beginPath(); c.moveTo(-8, -24); c.lineTo(8, -24); c.lineTo(5, -28); c.lineTo(-5, -28); c.fill();
+        flame(0, -28, 14 + 3 * pr, '#ff6a2a', t, 0); flame(0, -28, 8, '#ffb347', t, 2);
+        roof(-46, 44, 13, '#c0392b', '#3a1410', 5);
+        c.fillStyle = '#d9a93a'; [-1, 1].forEach(d => { c.beginPath(); c.moveTo(d * 25, -50); c.quadraticCurveTo(d * 30, -56, d * 27, -60); c.quadraticCurveTo(d * 27, -55, d * 23, -51); c.fill(); });
+        c.fillStyle = '#d9a93a'; c.beginPath(); c.arc(0, -60, 2.2, 0, TAU); c.fill();
+        for (let q = 0; q < 6; q++) { const ph = (t * 0.7 + q / 6) % 1; c.globalAlpha = 1 - ph; c.fillStyle = q % 2 ? '#ffb347' : '#ff6a2a'; c.beginPath(); c.arc(Math.sin(ph * 8 + q) * 6, -36 - ph * 34, 1.2, 0, TAU); c.fill(); } c.globalAlpha = 1;
+      },
+      range(t, pr) { // Windpavillon: runder Sockel, schlanke weiße Säulen, blaue Kuppel mit Spitze, Wimpel und Windspiel
+        c.fillStyle = lg(0, -10, 0, 0, ['#e8eef5', '#9aa8b8']); c.beginPath(); c.ellipse(0, -4, 24, 5, 0, 0, TAU); c.fill(); c.fillRect(-24, -6, 48, 3); c.fillStyle = '#c9d4e0'; c.beginPath(); c.ellipse(0, -7, 22, 4, 0, 0, TAU); c.fill();
+        [-17, -6, 6, 17].forEach(px => { c.fillStyle = lg(px - 2, 0, px + 2, 0, ['#c9d4e0', '#ffffff', '#b0bccc']); c.fillRect(px - 1.8, -40, 3.6, 33); c.fillStyle = '#e8eef5'; c.fillRect(px - 2.6, -41, 5.2, 2); c.fillRect(px - 2.6, -9, 5.2, 2); });
+        c.fillStyle = '#e8eef5'; c.fillRect(-21, -43, 42, 3);
+        c.fillStyle = lg(0, -60, 0, -43, ['#bff8ff', '#2f8fb8']); c.beginPath(); c.moveTo(-21, -43); c.quadraticCurveTo(-20, -60, 0, -61); c.quadraticCurveTo(20, -60, 21, -43); c.fill();
+        c.strokeStyle = 'rgba(255,255,255,0.4)'; c.lineWidth = 0.8; [-10, 0, 10].forEach(px => { c.beginPath(); c.moveTo(px * 2, -43); c.quadraticCurveTo(px, -58, 0, -61); c.stroke(); });
+        c.strokeStyle = '#d9a93a'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(0, -61); c.lineTo(0, -72); c.stroke();
+        const fl = Math.sin(t * 6); c.fillStyle = '#7ff6ff'; c.beginPath(); c.moveTo(0, -72); c.quadraticCurveTo(7, -71 + fl * 2, 13, -69 + fl * 2.5); c.lineTo(0, -67); c.fill();
+        for (let q = 0; q < 4; q++) { const sw = Math.sin(t * 3 + q) * 0.35; c.save(); c.translate(-13 + q * 8.6, -40); c.rotate(sw); c.strokeStyle = 'rgba(60,70,80,0.6)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 6 + q % 2 * 3); c.stroke(); c.fillStyle = '#e8eef5'; c.fillRect(-0.8, 6 + q % 2 * 3, 1.6, 5); c.restore(); }
+        c.strokeStyle = `rgba(127,246,255,${0.4 + 0.3 * pr})`; c.lineWidth = 1.2; for (let q = 0; q < 3; q++) { const ph = (t * 0.5 + q / 3) % 1, x0 = -30 + ph * 60; c.globalAlpha = Math.sin(ph * Math.PI); c.beginPath(); c.moveTo(x0, -24 - q * 6); c.quadraticCurveTo(x0 + 8, -30 - q * 6, x0 + 12, -24 - q * 6); c.arc(x0 + 9, -24 - q * 6, 3, 0, Math.PI * 1.5); c.stroke(); } c.globalAlpha = 1;
+        c.fillStyle = '#7ff6ff'; c.beginPath(); c.arc(0, -25, 3 + pr, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(0, -25, 1.3, 0, TAU); c.fill();
+      },
+      gold(t, pr) { // Goldpagode: drei Dächer übereinander, Goldmünzenberg, sich drehende Münze
+        steps(44, '#c9b48a', '#8a7a5a');
+        c.fillStyle = lg(-14, 0, 14, 0, ['#8a5a1a', '#e2b64a', '#8a5a1a']); c.fillRect(-12, -26, 24, 15); c.fillStyle = '#3a2416'; rr(c, -4, -22, 8, 11, 3); c.fill(); c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(0, -17, 1.6 + pr * 0.6, 0, TAU); c.fill();
+        roof(-26, 36, 7, '#ffd23f', '#8a5a1a', 4); c.fillStyle = lg(-9, 0, 9, 0, ['#8a5a1a', '#e2b64a', '#8a5a1a']); c.fillRect(-8, -40, 16, 8);
+        roof(-40, 28, 7, '#ffd23f', '#8a5a1a', 3.5); c.fillStyle = lg(-6, 0, 6, 0, ['#8a5a1a', '#e2b64a', '#8a5a1a']); c.fillRect(-5, -52, 10, 6);
+        roof(-52, 20, 7, '#ffd23f', '#8a5a1a', 3); c.strokeStyle = '#ffd23f'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(0, -59); c.lineTo(0, -66); c.stroke(); [0, 1, 2].forEach(q => { c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(0, -61 - q * 2.2, 1.2, 0, TAU); c.fill(); });
+        [[-19, 0], [-15, -1.5], [-17, -3], [17, 0], [21, -0.5], [19, -2.5], [-13, 0], [14, -1]].forEach(([px, py], q) => { c.fillStyle = q % 2 ? '#e2b64a' : '#ffd23f'; c.beginPath(); c.ellipse(px, py - 1, 3, 1.4, 0, 0, TAU); c.fill(); c.strokeStyle = '#8a5a1a'; c.lineWidth = 0.5; c.stroke(); });
+        const sx = Math.abs(Math.cos(t * 3)); c.fillStyle = '#ffd23f'; c.beginPath(); c.ellipse(0, -74 - 2 * Math.sin(t * 2), 4 * sx + 0.6, 4, 0, 0, TAU); c.fill(); c.fillStyle = '#b8792f'; c.beginPath(); c.ellipse(0, -74 - 2 * Math.sin(t * 2), 2 * sx + 0.3, 2, 0, 0, TAU); c.fill();
+        const tw = Math.sin(t * 7); if (tw > 0.3) { c.fillStyle = `rgba(255,255,255,${tw})`; c.fillRect(-21, -5, 6, 0.8); c.fillRect(-18.4, -7.5, 0.8, 6); }
+      },
+      work(t, pr) { // Werkstatt-Schrein: Steinbogen mit drehendem Zahnrad, Amboss mit Hammer und Funken, grüne Banner
+        steps(46, '#9a958a', '#6d6a62');
+        c.fillStyle = lg(0, -56, 0, -11, ['#b4afa3', '#837e73']); c.beginPath(); c.moveTo(-20, -11); c.lineTo(-20, -40); c.arc(0, -40, 20, Math.PI, 0); c.lineTo(20, -11); c.lineTo(13, -11); c.lineTo(13, -40); c.arc(0, -40, 13, 0, Math.PI, true); c.lineTo(-13, -11); c.closePath(); c.fill();
+        c.strokeStyle = 'rgba(0,0,0,0.2)'; c.lineWidth = 0.7; for (let q = 0; q < 7; q++) { const a0 = Math.PI + q * Math.PI / 6; c.beginPath(); c.moveTo(Math.cos(a0) * 13, -40 + Math.sin(a0) * 13); c.lineTo(Math.cos(a0) * 20, -40 + Math.sin(a0) * 20); c.stroke(); }
+        c.save(); c.translate(0, -36); c.rotate(t * 0.8); c.fillStyle = '#5ee07a'; c.beginPath(); for (let q = 0; q < 16; q++) { const r = q % 2 ? 7.5 : 10, a0 = q / 16 * TAU; c.lineTo(Math.cos(a0) * r, Math.sin(a0) * r); } c.closePath(); c.fill(); c.fillStyle = '#2a7a3a'; c.beginPath(); c.arc(0, 0, 3.6, 0, TAU); c.fill(); c.fillStyle = '#5ee07a'; c.beginPath(); c.arc(0, 0, 1.6, 0, TAU); c.fill(); c.restore();
+        c.fillStyle = '#3a3a40'; c.beginPath(); c.moveTo(-8, -11); c.lineTo(-5, -17); c.lineTo(-10, -18); c.lineTo(-10, -21); c.lineTo(10, -21); c.quadraticCurveTo(14, -20, 13, -18); c.lineTo(5, -17); c.lineTo(8, -11); c.fill(); c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(-10, -21, 20, 1);
+        const hp = (t * 1.6) % 1, up = hp < 0.7 ? hp / 0.7 : 1 - (hp - 0.7) / 0.3; c.save(); c.translate(12, -30); c.rotate(-0.2 - up * 1.1); c.fillStyle = '#8a5a2b'; c.fillRect(-1, 0, 2, 12); c.fillStyle = '#5d6a78'; c.fillRect(-4, -2, 8, 4); c.restore();
+        if (hp > 0.97 || hp < 0.08) for (let q = 0; q < 5; q++) { c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(4 + Math.cos(q) * 6, -22 - Math.abs(Math.sin(q * 2)) * 6, 0.9, 0, TAU); c.fill(); }
+        [-23, 23].forEach((px, k) => { const fl = Math.sin(t * 3 + k * 2) * 1.5; c.strokeStyle = '#5a3a1f'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(px, -11); c.lineTo(px, -46); c.stroke(); c.fillStyle = '#3a9a4a'; c.beginPath(); c.moveTo(px, -45); c.lineTo(px + (k ? -1 : 1) * 7, -45 + fl); c.lineTo(px + (k ? -1 : 1) * 6, -32 + fl); c.lineTo(px + (k ? -1 : 1) * 3.5, -35 + fl); c.lineTo(px, -32); c.fill(); c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(px + (k ? -1 : 1) * 3.5, -40 + fl * 0.5, 1.3, 0, TAU); c.fill(); });
+      },
+      crit(t, pr) { // Blitz-Obelisk: schwarzer Obelisk mit leuchtenden Runen, Kristalle, Blitzbogen zur Spitze
+        steps(42, '#4a4458', '#2a2636');
+        c.fillStyle = lg(-7, 0, 7, 0, ['#1a1626', '#3a3450', '#1a1626']); c.beginPath(); c.moveTo(-7, -11); c.lineTo(-5, -62); c.lineTo(0, -70); c.lineTo(5, -62); c.lineTo(7, -11); c.fill();
+        c.fillStyle = `rgba(181,140,255,${0.5 + 0.5 * pr})`; ['ᚱ', 'ᛉ', 'ᛏ', 'ᛒ'].forEach((r2, q) => { c.font = '700 6px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(r2, 0, -20 - q * 10); });
+        [[-14, -11, 5, -0.3], [-10, -11, 3.5, 0.2], [13, -11, 5.5, 0.25], [17, -11, 3, -0.2]].forEach(([px, py, h, ro]) => { c.save(); c.translate(px, py); c.rotate(ro); c.fillStyle = lg(-h / 2, 0, h / 2, 0, ['#5a2aa0', '#d9c8ff', '#7a4ac0']); c.beginPath(); c.moveTo(-h / 2.4, 0); c.lineTo(0, -h * 2.2); c.lineTo(h / 2.4, 0); c.fill(); c.restore(); });
+        const g = c.createRadialGradient(0, -70, 1, 0, -70, 12); g.addColorStop(0, 'rgba(230,215,255,0.9)'); g.addColorStop(1, 'rgba(181,140,255,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, -70, 12, 0, TAU); c.fill();
+        if ((t * 1.3) % 1 < 0.35) { c.strokeStyle = '#ffffff'; c.lineWidth = 1.4; [-1, 1].forEach(d => { c.beginPath(); c.moveTo(d * 14, -20); let y = -20; for (let q = 1; q <= 6; q++) { y -= 8; c.lineTo(d * (14 - q * 2.3) + Math.sin(t * 50 + q * 3 + d) * 3, y); } c.lineTo(0, -70); c.stroke(); }); }
+      },
+      star(t, pr) { // Sternwarte: runder Turm mit Kuppel, offener Spalt, Fernrohr, kreisende Sterne
+        steps(42, '#b4afa3', '#837e73');
+        c.fillStyle = lg(-14, 0, 14, 0, ['#8a8478', '#d8d2c4', '#8a8478']); c.fillRect(-14, -40, 28, 29); c.strokeStyle = 'rgba(0,0,0,0.15)'; c.lineWidth = 0.6; for (let q = 0; q < 5; q++) { c.beginPath(); c.moveTo(-14, -16 - q * 5); c.lineTo(14, -16 - q * 5); c.stroke(); }
+        c.fillStyle = '#3a2416'; rr(c, -3.5, -21, 7, 10, 3); c.fill(); c.fillStyle = '#ffe9a8'; c.beginPath(); c.arc(-8, -32, 2.4, 0, TAU); c.arc(8, -32, 2.4, 0, TAU); c.fill();
+        c.fillStyle = lg(0, -58, 0, -40, ['#e8eef5', '#7d8690']); c.beginPath(); c.arc(0, -40, 15, Math.PI, 0); c.fill(); c.fillStyle = '#1a2038'; c.beginPath(); c.moveTo(-2.5, -40); c.lineTo(-2.5, -54); c.quadraticCurveTo(0, -55.5, 2.5, -54); c.lineTo(2.5, -40); c.fill();
+        c.save(); c.translate(0, -48); c.rotate(-0.6 + Math.sin(t * 0.4) * 0.2); c.fillStyle = '#d9a93a'; c.fillRect(-1.5, -2, 16, 4); c.fillStyle = '#8a5a1a'; c.fillRect(13, -2.6, 3, 5.2); c.restore();
+        for (let q = 0; q < 5; q++) { const a0 = t * 0.8 + q / 5 * TAU, x = Math.cos(a0) * 22, y = -62 + Math.sin(a0) * 7, s2 = 1.2 + (Math.sin(a0) + 1) * 0.8; c.fillStyle = '#fff3a0'; c.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? s2 : s2 * 2.4, an = k / 10 * TAU - Math.PI / 2; c.lineTo(x + Math.cos(an) * r, y + Math.sin(an) * r); } c.closePath(); c.fill(); }
+      },
+      farm(t, pr) { // Erntetempel: Holzschrein mit Strohdach, Garben, Kürbisse, Opferschale mit Äpfeln, Sonnenblume
+        steps(44, '#a0703c', '#6b4423');
+        c.fillStyle = lg(-13, 0, 13, 0, ['#6b4423', '#a0703c', '#6b4423']); c.fillRect(-13, -36, 26, 25); c.strokeStyle = 'rgba(40,20,5,0.4)'; c.lineWidth = 0.7; for (let q = -9; q <= 9; q += 4.5) { c.beginPath(); c.moveTo(q, -36); c.lineTo(q, -11); c.stroke(); }
+        c.fillStyle = '#2a1a10'; rr(c, -6, -30, 12, 15, 5); c.fill(); c.fillStyle = '#8a6a3a'; c.beginPath(); c.ellipse(0, -17, 6, 2, 0, 0, TAU); c.fill(); [[-2.5, -19, '#e2473b'], [1.5, -19.5, '#ffd23f'], [3.5, -18.5, '#e2473b'], [-0.5, -20.5, '#5ea83a']].forEach(([px, py, cl]) => { c.fillStyle = cl; c.beginPath(); c.arc(px, py, 1.6, 0, TAU); c.fill(); });
+        c.fillStyle = '#d9b24a'; c.beginPath(); c.moveTo(-21, -35); c.lineTo(0, -56); c.lineTo(21, -35); c.lineTo(17, -33); c.lineTo(0, -51); c.lineTo(-17, -33); c.closePath(); c.fill(); c.beginPath(); c.moveTo(-19, -35); c.lineTo(0, -54); c.lineTo(19, -35); c.fill();
+        c.strokeStyle = 'rgba(140,100,30,0.65)'; c.lineWidth = 0.7; for (let q = -16; q <= 16; q += 3) { c.beginPath(); c.moveTo(q, -35); c.lineTo(q * 0.55, -43 - (16 - Math.abs(q)) * 0.4); c.stroke(); }
+        [-22, 22].forEach(px => { c.strokeStyle = '#c9a040'; c.lineWidth = 1; for (let q = -3; q <= 3; q++) { c.beginPath(); c.moveTo(px + q * 0.6, -11); c.lineTo(px + q * 1.6, -26 - Math.abs(q)); c.stroke(); } c.fillStyle = '#e2b64a'; for (let q = -3; q <= 3; q++) { c.beginPath(); c.ellipse(px + q * 1.6, -27 - Math.abs(q), 1, 2, q * 0.2, 0, TAU); c.fill(); } c.fillStyle = '#c0392b'; c.fillRect(px - 2.5, -18, 5, 1.6); });
+        [[-12, 0], [13, 0]].forEach(([px, py]) => { c.fillStyle = '#e8792a'; c.beginPath(); c.ellipse(px, py - 3, 4, 3, 0, 0, TAU); c.fill(); c.strokeStyle = '#b8531a'; c.lineWidth = 0.6; c.beginPath(); c.ellipse(px, py - 3, 1.6, 3, 0, 0, TAU); c.stroke(); c.fillStyle = '#4f6a2a'; c.fillRect(px - 0.5, py - 7, 1, 2); });
+        c.fillStyle = '#ffd23f'; for (let q = 0; q < 10; q++) { const a0 = q / 10 * TAU + t * 0.3; c.beginPath(); c.ellipse(Math.cos(a0) * 3.2, -60 + Math.sin(a0) * 3.2, 1.8, 0.9, a0, 0, TAU); c.fill(); } c.fillStyle = '#6b4423'; c.beginPath(); c.arc(0, -60, 2, 0, TAU); c.fill();
+      },
+      zone(t, pr) { // Garten der Ruhe: geharkter Sand, Steinlaterne mit Licht, Bambus, Bonsai
+        c.fillStyle = '#e8e0c8'; c.beginPath(); c.ellipse(0, -2.5, 26, 5, 0, 0, TAU); c.fill(); c.strokeStyle = 'rgba(150,140,110,0.6)'; c.lineWidth = 0.6; for (let q = 1; q < 4; q++) { c.beginPath(); c.ellipse(-12, -2.5, q * 2.6, q * 0.8, 0, 0, TAU); c.stroke(); c.beginPath(); c.moveTo(-26 + q, -2.5 + q * 1.1); c.lineTo(26 - q, -2.5 + q * 1.1); c.stroke(); }
+        c.fillStyle = '#8f8a82'; c.beginPath(); c.ellipse(-12, -3, 3.5, 2.2, 0, 0, TAU); c.fill();
+        const stone = (x, y, w, h) => { c.fillStyle = lg(0, y, 0, y + h, ['#c4beb2', '#7d796f']); rr(c, x, y, w, h, 1.5); c.fill(); };
+        stone(-7, -8, 14, 4); stone(-2.5, -26, 5, 18); stone(-9, -30, 18, 4); stone(-7, -40, 14, 10);
+        c.fillStyle = `rgba(255,220,140,${0.6 + 0.4 * pr})`; c.fillRect(-4, -38, 8, 6); c.fillStyle = '#5a5650'; c.fillRect(-0.5, -38, 1, 6);
+        c.fillStyle = '#6d6a62'; c.beginPath(); c.moveTo(-12, -40); c.quadraticCurveTo(0, -44, 12, -40); c.lineTo(0, -50); c.closePath(); c.fill(); c.beginPath(); c.arc(0, -51, 2, 0, TAU); c.fill();
+        const gl = c.createRadialGradient(0, -35, 1, 0, -35, 16); gl.addColorStop(0, 'rgba(255,220,140,0.45)'); gl.addColorStop(1, 'rgba(255,220,140,0)'); c.fillStyle = gl; c.beginPath(); c.arc(0, -35, 16, 0, TAU); c.fill();
+        [[17, 46], [21, 38], [24, 30]].forEach(([px, h], q) => { const sw = Math.sin(t * 1.2 + q) * 1.5; c.strokeStyle = '#5ea83a'; c.lineWidth = 2; c.beginPath(); c.moveTo(px, -2); c.quadraticCurveTo(px, -h / 2, px + sw, -h); c.stroke(); c.strokeStyle = '#3a7a2a'; c.lineWidth = 0.8; for (let k = 1; k < 4; k++) { c.beginPath(); c.moveTo(px - 1, -k * h / 4); c.lineTo(px + 1, -k * h / 4); c.stroke(); } c.fillStyle = '#7fc85a'; c.beginPath(); c.ellipse(px + sw - 3, -h + 2, 3.5, 1, -0.5, 0, TAU); c.fill(); });
+        c.strokeStyle = '#6b4423'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-20, -4); c.quadraticCurveTo(-22, -12, -17, -16); c.stroke(); c.fillStyle = '#3a8a5a'; c.beginPath(); c.arc(-17, -18, 4, 0, TAU); c.arc(-21, -15, 3, 0, TAU); c.arc(-13, -16, 3, 0, TAU); c.fill();
+        c.strokeStyle = `rgba(127,224,192,${0.4 + 0.4 * pr})`; c.lineWidth = 1; c.beginPath(); c.arc(0, -35, 18 + pr * 3, 0, TAU); c.stroke();
+      },
+      ammo(t, pr) { // Schmiede-Schrein: Ziegelesse mit Glut, Schornstein mit Rauch, Kugelpyramide, Amboss
+        steps(46, '#8a5a44', '#5a3a2a');
+        c.fillStyle = '#9c4a32'; c.fillRect(-15, -38, 24, 27); c.strokeStyle = 'rgba(40,15,5,0.45)'; c.lineWidth = 0.6; for (let r = 0; r < 6; r++) { c.beginPath(); c.moveTo(-15, -15 - r * 4.4); c.lineTo(9, -15 - r * 4.4); c.stroke(); for (let q = 0; q < 4; q++) { const x = -15 + q * 6 + (r % 2) * 3; c.beginPath(); c.moveTo(x, -11 - r * 4.4); c.lineTo(x, -15 - r * 4.4); c.stroke(); } }
+        c.fillStyle = '#1a0a05'; c.beginPath(); c.moveTo(-10, -11); c.lineTo(-10, -22); c.arc(-3, -22, 7, Math.PI, 0); c.lineTo(4, -11); c.fill();
+        const g = c.createRadialGradient(-3, -14, 1, -3, -14, 9); g.addColorStop(0, `rgba(255,240,170,${0.8 + 0.2 * pr})`); g.addColorStop(0.5, 'rgba(255,120,40,0.9)'); g.addColorStop(1, 'rgba(160,30,10,0.3)'); c.fillStyle = g; c.beginPath(); c.ellipse(-3, -14, 6, 4.5, 0, 0, TAU); c.fill();
+        c.fillStyle = '#6a3424'; c.fillRect(-12, -58, 8, 20); c.fillStyle = '#3a2416'; c.fillRect(-13, -60, 10, 3);
+        for (let q = 0; q < 4; q++) { const ph = (t * 0.4 + q / 4) % 1; c.fillStyle = `rgba(120,115,110,${0.5 * (1 - ph)})`; c.beginPath(); c.arc(-8 + ph * 10 + Math.sin(ph * 6) * 2, -62 - ph * 18, 2.5 + ph * 5, 0, TAU); c.fill(); }
+        c.fillStyle = '#3a3a40'; c.beginPath(); c.moveTo(11, -11); c.lineTo(13, -15); c.lineTo(10, -16); c.lineTo(10, -18); c.lineTo(22, -18); c.quadraticCurveTo(25, -17, 24, -16); c.lineTo(19, -15); c.lineTo(21, -11); c.fill();
+        [[16, 0], [20, 0], [24, 0], [18, -3.6], [22, -3.6], [20, -7.2]].forEach(([px, py]) => { c.fillStyle = '#2b2b2b'; c.beginPath(); c.arc(px - 2, py - 1.8, 1.9, 0, TAU); c.fill(); c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.arc(px - 2.6, py - 2.4, 0.6, 0, TAU); c.fill(); });
+        c.fillStyle = '#ff9a4a'; for (let q = 0; q < 3; q++) { const ph = (t * 1.5 + q / 3) % 1; c.globalAlpha = 1 - ph; c.beginPath(); c.arc(-3 + Math.sin(q * 3 + ph * 5) * 4, -16 - ph * 14, 0.9, 0, TAU); c.fill(); } c.globalAlpha = 1;
+      },
+    };
+    function drawShrineScene(x, gy, k, t, i, sc) {
+      const col = SHR_COL[k] || '#fff', pr = 0.6 + 0.4 * Math.sin(t * 2.4 + i * 1.7), S = sc || 1.05;
+      c.save(); c.translate(x, gy); c.scale(S, S);
+      c.fillStyle = 'rgba(0,0,0,0.22)'; c.beginPath(); c.ellipse(0, 0, 26, 4, 0, 0, TAU); c.fill();
+      const gl = c.createRadialGradient(0, -36, 2, 0, -36, 40); gl.addColorStop(0, col + '55'); gl.addColorStop(1, col + '00'); c.fillStyle = gl; c.fillRect(-42, -80, 84, 80);
+      (SHRINES[k] || SHRINES.dmg)(t, pr);
+      c.restore();
+    }
+    // Schrein-Vorschau für den Shop: dasselbe detaillierte Bauwerk, größer
+    function drawShrine(cv, k, age, t) {
+      const keep = c; c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
+      drawShrineScene(cv.width / 2, cv.height - 4, k, t || 1.3, 0, cv.height / 84);
       c = keep;
     }
 
@@ -1844,7 +1944,7 @@
       }
       if (v.lastLand) flag(v.x0 + v.lastLand.x * v.scale, gy, '#4ccf6a', v.lastLand.text, 30);
       // Schreine direkt hinter der Kanone (je gekaufter Art einer)
-      if (!v.chal || v.chal.train) (v.shrineK || []).forEach((k, i, a) => drawShrineScene(Math.max(22, v.x0 - 46) + i * 52, gy - 9, k, v.time, i));
+      if (!v.chal || v.chal.train) { const ks = v.shrineK || [], back = ks.slice(5), x0s = Math.max(24, v.x0 - 46); back.forEach((k, i) => drawShrineScene(x0s + 26 + i * 44, gy - 22, k, v.time, i + 5, 0.78)); ks.slice(0, 5).forEach((k, i) => drawShrineScene(x0s + i * 54, gy - 9, k, v.time, i)); }
       // Kanone und Spieler
       (v.events || []).forEach(e => drawWeather(v, e));
       if (v.ageFx) { // alte Kanone schrumpft und glüht, neue springt mit Überschwingen heraus
@@ -1866,8 +1966,8 @@
       // Kugel
       if (v.ball) {
         const bx = v.x0 + v.ball.x * v.scale, by = gy - v.ball.y * v.scale;
-        const giant = (v.events || []).some(e => e.type === 'giant'), gs = giant ? 2.2 : 1; c.save(); if (giant) { const yy = Math.min(by, gy - 4 * gs); c.translate(bx, yy); c.scale(gs, gs); c.translate(-bx, -yy); }
-        if (v.ball.ammo && v.ball.ammo !== 'kugel') drawAmmo(v.ball.ammo, bx, Math.min(by, gy - 4), v.ball.vx, v.ball.vy, v.time);
+        const giant = (v.events || []).some(e => e.type === 'giant') || v.ball.ammo === 'riesen', gs = (v.events || []).some(e => e.type === 'giant') ? 2.2 : giant ? 1.7 : 1; c.save(); if (giant) { const yy = Math.min(by, gy - 4 * gs); c.translate(bx, yy); c.scale(gs, gs); c.translate(-bx, -yy); }
+        if (v.ball.ammo && v.ball.ammo !== 'kugel') drawAmmo(v.ball.ammo, bx, Math.min(by, gy - 4), v.ball.vx, v.ball.vy, v.time, v.ball.boosted);
         else drawBall(v.age, v.cur ? v.cur.wucht : 0, bx, Math.min(by, gy - 4), v.ball.vx, v.ball.vy, v.time, 1);
         c.restore();
         if (by < -8) { // Kugel oberhalb des Bildes: Pfeil

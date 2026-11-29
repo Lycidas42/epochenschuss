@@ -260,6 +260,12 @@
     { id: 'huepf',  icon: '🏀', name: 'Hüpfkugel',    price: 0.6, desc: 'Springt nach der Landung noch 3-mal weiter.' },
     { id: 'gold',   icon: '💰', name: 'Goldkugel',    price: 1.3, desc: 'Dreifaches Gold für diesen Schuss.' },
     { id: 'magnet', icon: '🧲', name: 'Magnetkugel',  price: 0.9, desc: 'Zieht goldene Sterne in der Nähe an.' },
+    // Runde 7 (Nico): mehr Kugeln
+    { id: 'feder',  icon: '🪶', name: 'Federkugel',   price: 0.8, desc: 'Ganz leicht: fliegt 40 % weiter, macht aber nur halben Schaden.' },
+    { id: 'rakete', icon: '🚀', name: 'Raketenkugel', price: 1.5, desc: 'Zündet am höchsten Punkt einen Raketenschub und schießt noch einmal kräftig nach vorn.' },
+    { id: 'blitz',  icon: '⚡', name: 'Blitzkugel',   price: 1.4, desc: 'Ein Kettenblitz springt vom getroffenen Teil auf bis zu 3 weitere Teile (60 % Schaden).' },
+    { id: 'riesen', icon: '🪨', name: 'Felsbrocken',  price: 1.2, desc: 'Riesig und schwer: doppelter Schaden, fliegt aber 15 % weniger weit.' },
+    { id: 'klee',   icon: '🍀', name: 'Glückskugel',  price: 1.1, desc: 'Jeder Schuss mit ihr ist ein kritischer Treffer.' },
   ];
   // Beschreibung mit den Werten der Zeitwerkstatt-Munitions-Upgrades
   function ammoDesc(s, id) {
@@ -273,7 +279,7 @@
   }
   const AMMO_PACK = 5;
   const goldUnit = s => Math.max(1, Math.round(P.g0 * Math.pow(ageRange(s.age) * 10, P.gExp) * Math.pow(P.gluckF, s.lv.gluck)));
-  const ammoCost = (s, id) => { const a = AMMO.find(x => x.id === id); return Math.max(5, Math.round(a.price * AMMO_PACK * goldUnit(s) * (1 - 0.1 * W(s, 'vorrat')))); };
+  const ammoCost = (s, id) => { const a = AMMO.find(x => x.id === id); return Math.max(5, Math.round(a.price * AMMO_PACK * goldUnit(s) * (1 - 0.1 * W(s, 'vorrat')) * (1 - Math.min(0.6, shrineSum(s).ammo)))); };
   function buyAmmo(s, id) {
     const a = AMMO.find(x => x.id === id); if (!a || !a.price) return false;
     const c = ammoCost(s, id); if (s.gold < c) return false;
@@ -294,9 +300,14 @@
     { k: 'gold',  icon: '💰', name: 'Schrein des Reichtums', lo: 6, hi: 15, txt: '% Gold' },
     { k: 'work',  icon: '⚒️', name: 'Schrein des Fleißes',  lo: 8, hi: 20, txt: '% Arbeitstempo' },
     { k: 'crit',  icon: '⚡', name: 'Schrein des Blitzes',  lo: 10, hi: 25, txt: '% kritischer Schaden' },
+    // Runde 7 (Nico): mehr Schreine
+    { k: 'star',  icon: '⭐', name: 'Sternwarte',           lo: 20, hi: 50, txt: '% Sternengold' },
+    { k: 'farm',  icon: '🌾', name: 'Erntetempel',          lo: 10, hi: 25, txt: '% Farm-Erlös' },
+    { k: 'zone',  icon: '🎯', name: 'Garten der Ruhe',      lo: 2,  hi: 6,  txt: '% grüne Zone' },
+    { k: 'ammo',  icon: '⚒️', name: 'Schmiede-Schrein',     lo: 10, hi: 25, txt: '% günstigere Munition' },
   ];
   function shrineSum(s) {
-    const o = { dmg: 0, range: 0, gold: 0, work: 0, crit: 0 }, f = 1 + P.wsSegen * W(s, 'segen');
+    const o = { dmg: 0, range: 0, gold: 0, work: 0, crit: 0, star: 0, farm: 0, zone: 0, ammo: 0 }, f = 1 + P.wsSegen * W(s, 'segen');
     (s.shrines || []).forEach(x => { o[x.k] += x.v / 100 * f; });
     return o;
   }
@@ -507,7 +518,7 @@
     });
   }
   const PRODS = ANIMALS.map(a => a.prod);
-  const goodSell = (s, id) => (PRODS.includes(id) ? ANIMALS.find(a => a.prod === id).sell : cropOf(id).sell) * fUnit(s) * (1 + P.wsDaumen * W(s, 'daumen'));
+  const goodSell = (s, id) => (PRODS.includes(id) ? ANIMALS.find(a => a.prod === id).sell : cropOf(id).sell) * fUnit(s) * (1 + P.wsDaumen * W(s, 'daumen')) * (1 + shrineSum(s).farm);
 
   // ---------- Zustand ----------
   function newState(meta) {
@@ -542,7 +553,7 @@
       dmg: P.d0 * Math.pow(P.wuchtF, lv.wucht) * Math.pow(P.ageD, s.age) * (1 + chBonus(s, 'dmg')) * (1 + P.wsKugel * W(s, 'kugel')) * (1 + sh.dmg) * (1 + tr.dmg),
       crit: P.crit + P.wsKrit * W(s, 'krit') + sh.crit,
       // Zielhilfe zählt nur im aktuellen Zeitalter: grüne Zone und Vorschau starten jedes Zeitalter klein
-      zone: 0.10 + 0.06 * s.cur.ziel + 0.02 * W(s, 'hand'), // Anteil der grünen Zone an der Leiste
+      zone: 0.10 + 0.06 * s.cur.ziel + 0.02 * W(s, 'hand') + sh.zone, // Anteil der grünen Zone an der Leiste
       preview: 0.35 + 0.1 * s.cur.ziel + 0.05 * W(s, 'blick'),                  // Anteil der Flugbahn, der vorher gezeigt wird
       chalPreview: 0.3,                                   // in Challenges fest und kürzer
       barSpeed: 0.9,

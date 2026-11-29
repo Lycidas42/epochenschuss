@@ -4,7 +4,7 @@
   const J = window.JS;
   const $ = q => document.querySelector(q);
   const SAVE = 'jushoot-v2', SCORES = 'jushoot-scores';
-  const VERSION = '0.8.7'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
+  const VERSION = '0.8.8'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
   const G = 9.81e-3; // km/s²
 
   // ---------- Speichern ----------
@@ -252,7 +252,8 @@
     sfx(qq.crit ? 'perfect' : 'fire');
     if (qq.crit) s.st.perfect++;
     const ammo = J.takeAmmo(s);
-    const a = rad(s.angle), v0 = vel(s.power, qq.q) * (ammo === 'pfeil' ? Math.sqrt(0.85) : 1);
+    if (ammo === 'klee' && !qq.crit) { qq.crit = true; qq.grade = '🍀 Glückstreffer! Kritisch'; }
+    const a = rad(s.angle), v0 = vel(s.power, qq.q) * (ammo === 'pfeil' || ammo === 'riesen' ? Math.sqrt(0.85) : ammo === 'feder' ? Math.sqrt(1.4) : 1);
     const Rq = v0 * v0 / G;
     const tRef = 2 * v0 * Math.SQRT1_2 / G, tTarget = 1.7 + 0.45 * Math.log10(1 + Rq * 10);
     const m = R.muzzle(s.age, s.angle, s.cur), sc = view.scale, wnd = evOf('wind');
@@ -285,7 +286,7 @@
 
   // Schaden des aktuellen Schusses (Kritisch, Pfeil ×3)
   const sprengSplash = () => J.P.sprengSplash + 0.15 * J.W(s, 'zuender'), sprengRad = () => 3.5 * (1 + 0.15 * J.W(s, 'zuender'));
-  function shotDmg() { const st = J.stats(s); return st.dmg * (shot.crit ? st.crit : 1) * (shot.ammo === 'pfeil' ? 3 + 0.5 * J.W(s, 'spitze') : 1) * (evOf('giant') ? 2.5 : 1); }
+  function shotDmg() { const st = J.stats(s); return st.dmg * (shot.crit ? st.crit : 1) * (shot.ammo === 'pfeil' ? 3 + 0.5 * J.W(s, 'spitze') : shot.ammo === 'riesen' ? 2 : shot.ammo === 'feder' ? 0.5 : 1) * (evOf('giant') ? 2.5 : 1); }
   // Bohrkugel: durchschlägt bis zu 3 Teile, ohne abzuprallen
   function pierce(key) { if (shot.ammo !== 'bohrer' || shot.pierced.length >= 3 + J.W(s, 'bohrkopf')) return false; shot.pierced.push(key); return true; }
   // Die Kugel fliegt frei über Hindernisse – nur wer ein Teil trifft, macht Schaden
@@ -317,6 +318,13 @@
           return;
         }
         damagePart(ob, i, q, dmg, sx, sy);
+        if (shot.ammo === 'blitz' && !shot.zapped) { // Kettenblitz auf bis zu 3 weitere Teile
+          shot.zapped = true; let px = q.x + p.w / 2, py = q.y + p.h / 2, n = 0;
+          const cand = o.parts.map((pp, j) => { const qj = J.partPos(o, j, view.time, ob.ys); return { j, pp, qj, d: Math.hypot(qj.x + pp.w / 2 - px, qj.y + pp.h / 2 - py) }; }).filter(x => x.j !== i && hp[x.j] > 0).sort((a2, b2) => a2.d - b2.d).slice(0, 3);
+          cand.forEach(x => { const cx = x.qj.x + x.pp.w / 2, cy = x.qj.y + x.pp.h / 2, [ax, ay] = toScreen(px, py), [bx2, by2] = toScreen(cx, cy); zap(ax, ay, bx2, by2); damagePart(ob, x.j, x.qj, dmg * 0.6, bx2, by2); px = cx; py = cy; n++; });
+          if (n) { floatText(sx, sy - 50, '⚡ Kettenblitz ×' + n, '#d9c8ff', 15); view.shake = Math.max(view.shake, 0.2); }
+          syncObstacles();
+        }
         if (hp[i] <= 0) {
           if (!pierce(o.id + ':' + i)) { b.vx *= 0.7; b.vy *= 0.7; }
           syncObstacles();
@@ -377,11 +385,20 @@
     if (view.debris.length > 320) view.debris.splice(0, view.debris.length - 320);
   }
 
+  // Blitz-Zickzack aus Funken
+  function zap(ax, ay, bx, by) {
+    sfx('hit'); let x = ax, y = ay; const n = 10;
+    for (let k = 1; k <= n; k++) { const tx = ax + (bx - ax) * k / n + (k < n ? (Math.random() - 0.5) * 14 : 0), ty = ay + (by - ay) * k / n + (k < n ? (Math.random() - 0.5) * 14 : 0);
+      for (let q = 0; q < 4; q++) view.parts.push({ x: x + (tx - x) * q / 4, y: y + (ty - y) * q / 4, vx: 0, vy: 0, r: 2.2, life: 0.35, col: q % 2 ? '#ffffff' : '#b58cff', spark: true }); x = tx; y = ty; }
+    burst(bx, by, '#d9c8ff', 10);
+  }
   function flightStep(dt) {
     const b = view.ball;
     const steps = 12, h = dt * shot.ts / steps;
     for (let k = 0; k < steps && phase === 'flight'; k++) {
+      const vy0 = b.vy;
       b.vy -= shot.g * h; b.vx += shot.wind * h;
+      if (shot.ammo === 'rakete' && !shot.boosted && vy0 > 0 && b.vy <= 0) { shot.boosted = b.boosted = true; b.vx *= 1.6; b.vy = shot.v0 * 0.14; const [rx, ry] = toScreen(b.x, b.y); burst(rx, ry, '#ff8a3d', 24); floatText(rx, ry - 26, '🚀 Raketenschub!', '#ffb347', 16); sfx('boost'); view.shake = Math.max(view.shake, 0.15); }
       if (shot.drag) { const f = Math.exp(-shot.drag * h); b.vx *= f; b.vy *= f; }
       b.x += b.vx * h; b.y += b.vy * h;
       if (!chal && shot.blocked == null) checkObstacles(b);
@@ -390,7 +407,7 @@
       if (shot.ammo === 'magnet') { const R = 130 * (1 + 0.3 * J.W(s, 'magnetfeld')); view.stars.forEach(t => { if (t.got) return; const d = dist2px(t.x, t.y, b.x, b.y); if (d < R) { const k = Math.min(1, 0.05 + 0.25 * (1 - d / R)); t.x += (b.x - t.x) * k; t.y += (b.y - t.y) * k; t.pull = 1; } }); }
       view.stars.forEach(t => {
         if (t.got || dist2px(t.x, t.y, b.x, b.y) > 20) return;
-        t.got = true; const g = Math.max(1, Math.round(J.shotGold(s, Math.max(shot.predD, 0.05)) * 0.25 * (evOf('night') ? 3 : 1)));
+        t.got = true; const g = Math.max(1, Math.round(J.shotGold(s, Math.max(shot.predD, 0.05)) * 0.25 * (evOf('night') ? 3 : 1) * (1 + J.shrineSum(s).star)));
         shot.starGold += g; const [sx, sy] = toScreen(t.x, t.y); floatText(sx, sy - 14, '+' + J.fmtNum(g) + ' ⭐', '#ffd23f'); burst(sx, sy, '#ffe680', 10); sfx('star');
       });
       // Flieger: Schub + etwas Gold
@@ -446,6 +463,8 @@
     }
     // Abgas/Rauch/Funken je Zeitalter
     const [bx, by] = toScreen(b.x, b.y), A = s.age;
+    if (shot && shot.ammo === 'rakete' && shot.boosted && by < view.groundY - 4) for (let k = 0; k < 3; k++) view.parts.push({ x: bx - 8 + (Math.random() - 0.5) * 3, y: by + (Math.random() - 0.5) * 3, vx: -60 - Math.random() * 60, vy: (Math.random() - 0.5) * 40, r: k ? 2.4 : 4, life: k ? 0.35 : 0.8, col: k ? (k === 1 ? '#ffd23f' : '#ff6a2a') : 'rgba(200,200,200,0.5)', dust: !k, spark: !!k });
+    if (shot && shot.ammo === 'blitz' && Math.random() < 0.5) view.parts.push({ x: bx + (Math.random() - 0.5) * 16, y: by + (Math.random() - 0.5) * 16, vx: 0, vy: 0, r: 1.6, life: 0.2, col: '#e8dcff', spark: true });
     if (A >= 4 && by < view.groundY - 4 && Math.random() < 0.9) {
       const sp = A === 4 ? ['#ff8a3d', 0, 0.35, 2.2, false] : A === 5 ? ['rgba(90,90,90,0.5)', 0, 0.7, 4, true] : A === 6 ? ['rgba(235,235,235,0.6)', 0, 0.7, 4, true] : A === 7 ? [Math.random() < 0.5 ? '#ffb347' : 'rgba(120,120,120,0.5)', 0, 0.5, 3, true] : [Math.random() < 0.5 ? '#ff7ad9' : '#7ff6ff', 0, 0.45, 2.2, false];
       view.parts.push({ x: bx + (Math.random() - 0.5) * 3, y: by + (Math.random() - 0.5) * 3, vx: (Math.random() - 0.5) * 30, vy: (Math.random() - 0.5) * 30, r: sp[3], life: sp[2], col: sp[0], dust: sp[4], spark: !sp[4] });
@@ -1434,6 +1453,6 @@
   if (away && away.dt > 30) offlineToast(away);
   if (s.shots === 0) toast('Tippe <b>Laden</b>, dann im <b style="color:#5ee07a">grünen Bereich</b> auslösen. Triff jedes Teil der Hindernisse.');
   // Nur in der Entwickler-Version: Zugriff für automatische Tests in der Konsole
-  if (DEV) window.ES = { spawnEvent, get s() { return s; }, view, J, startChallenge, setStageView, onFire, release, startRift, trainDone: () => trainDone(), setAngle, setPower, jumpToAge, doJump, startWinShow, renderAll, get phase() { return phase; } };
+  if (DEV) window.ES = { R, spawnEvent, get s() { return s; }, view, J, startChallenge, setStageView, onFire, release, startRift, trainDone: () => trainDone(), setAngle, setPower, jumpToAge, doJump, startWinShow, renderAll, get phase() { return phase; } };
   requestAnimationFrame(frame);
 })();
