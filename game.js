@@ -4,7 +4,7 @@
   const J = window.JS;
   const $ = q => document.querySelector(q);
   const SAVE = 'jushoot-v2', SCORES = 'jushoot-scores';
-  const VERSION = '0.9.0'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
+  const VERSION = '0.9.1'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
   const G = 9.81e-3; // km/s²
 
   // ---------- Speichern ----------
@@ -1318,6 +1318,7 @@
       <div class="dev-grid">
         <label>Zeitalter springen <select id="devAge">${J.AGES.map((a, i) => `<option value="${i}" ${i === s.age ? 'selected' : ''}>${i + 1}. ${a.name}</option>`).join('')}</select></label>
         <label>Ereignis auslösen <select id="devEvent"><option value="">– wählen –</option>${EVENTS.map(e => `<option value="${e.type}">${e.icon} ${e.name}</option>`).join('')}</select></label>
+        <label>Hintergrund-Szene <select id="devBg"><option value="">– wählen –</option>${(R.bgList(s.age) || []).map(k => `<option value="${k}">${k}</option>`).join('')}</select></label>
       </div>
       <div class="row">
         <button class="btn sec" data-menu="gold10">Gold ×10</button><button class="btn sec" data-menu="mats">+100 alle Teile</button><button class="btn sec" data-menu="hour">+1 Stunde Arbeiter</button>
@@ -1415,6 +1416,7 @@
     const t = e.target;
     if (!DEV) return;
     if (t.dataset.dev) { dev[t.dataset.dev] = t.checked; store('jushoot-dev', dev); computePreview(); return; }
+    if (t.id === 'devBg' && t.value) { R.bgEvent(t.value); closeModal(); toast('Hintergrund: ' + t.value); }
     if (t.id === 'devEvent' && t.value) { if (chal) endChallenge(); spawnEvent(t.value); spawnStars(); computePreview(); closeModal(); toast('Ereignis: ' + t.value); }
     if (t.id === 'devAge') jumpToAge(+t.value);
   });

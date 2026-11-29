@@ -358,6 +358,175 @@
         else if (r < 0.8) { c.fillStyle = '#8a8478'; c.beginPath(); c.ellipse(x, gy, 2.5, 1.6, 0, 0, TAU); c.fill(); c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(x - 1, gy - 1, 1.5, 0.8); }
       }
     }
+    // ---------- Hintergrund-Ereignisse: ab und zu passiert etwas in der Ferne ----------
+    const BG_EPS = { 0: ['vulkan', 'jagd'], 1: ['wagen'], 2: ['signal'], 3: ['legion'], 4: ['schlacht', 'burgbrand'], 5: ['feuerwerk'], 6: ['zug'], 7: ['flugshow'], 8: ['flotte', 'meteore'] };
+    const BG_DUR = { vulkan: 14, jagd: 16, wagen: 11, signal: 13, legion: 18, schlacht: 16, burgbrand: 14, feuerwerk: 12, zug: 13, flugshow: 9, flotte: 14, meteore: 9 };
+    let lastT = 0, bgEp = null, bgNext = 8 + Math.random() * 10, bgAge = -1;
+    function bgEvent(kind, t) { bgEp = { kind, t0: t, dur: BG_DUR[kind] || 12, seed: Math.random() * 100 }; }
+    const ridgeY = (x, gy) => hillY(x, gy, 0.55, 0.0045, 30);
+    // kleine Figur in der Ferne: Beine im Schritt, Körper, Kopf, optional Waffe
+    function tiny(x, y, s, body, ph, o) {
+      o = o || {};
+      const sw = Math.sin(ph) * 2.2 * s, dir = o.dir || 1;
+      c.strokeStyle = '#2a2420'; c.lineWidth = 1.1 * s; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x, y - 4 * s); c.lineTo(x - sw, y); c.moveTo(x, y - 4 * s); c.lineTo(x + sw, y); c.stroke();
+      c.fillStyle = body; c.fillRect(x - 1.6 * s, y - 8.5 * s, 3.2 * s, 4.8 * s);
+      c.fillStyle = o.skin || '#e0b48a'; c.beginPath(); c.arc(x, y - 10 * s, 1.6 * s, 0, TAU); c.fill();
+      if (o.helm) { c.fillStyle = o.helm; c.beginPath(); c.arc(x, y - 10.4 * s, 1.75 * s, Math.PI, TAU); c.fill(); }
+      if (o.plume) { c.fillStyle = o.plume; c.fillRect(x - 0.5 * s, y - 13.2 * s, 1 * s, 1.8 * s); }
+      if (o.spear) { c.strokeStyle = '#6a4a2a'; c.lineWidth = 0.8 * s; c.beginPath(); c.moveTo(x + 2 * s * dir, y - 2 * s); c.lineTo(x + (2.6 + (o.tilt || 0)) * s * dir, y - 16 * s); c.stroke(); c.fillStyle = '#c9ccd2'; c.beginPath(); c.moveTo(x + (2.6 + (o.tilt || 0)) * s * dir - s, y - 15.5 * s); c.lineTo(x + (2.6 + (o.tilt || 0)) * s * dir, y - 18 * s); c.lineTo(x + (2.6 + (o.tilt || 0)) * s * dir + s, y - 15.5 * s); c.fill(); }
+      if (o.shield) { c.fillStyle = o.shield; c.fillRect(x + (dir > 0 ? 1 : -4) * s, y - 8 * s, 3 * s, 5 * s); c.fillStyle = 'rgba(255,220,120,0.8)'; c.fillRect(x + (dir > 0 ? 2.2 : -2.8) * s, y - 6 * s, 0.7 * s, 0.7 * s); }
+      if (o.sword) { const a = o.sword; c.strokeStyle = '#dfe3ea'; c.lineWidth = 0.9 * s; c.beginPath(); c.moveTo(x + 1.5 * s * dir, y - 7 * s); c.lineTo(x + (1.5 + Math.cos(a) * 6) * s * dir, y - (7 + Math.sin(a) * 6) * s); c.stroke(); }
+      if (o.torch) { c.strokeStyle = '#5a3a1a'; c.lineWidth = 0.8 * s; c.beginPath(); c.moveTo(x + 2 * s, y - 6 * s); c.lineTo(x + 3 * s, y - 12 * s); c.stroke(); flick(x + 3 * s, y - 13 * s, 2.2 * s, ph); }
+    }
+    function flick(x, y, r, ph) {
+      const f = 0.8 + 0.25 * Math.sin(ph * 3.1) + 0.15 * Math.sin(ph * 7.3);
+      const g = c.createRadialGradient(x, y, 0, x, y, r * 3); g.addColorStop(0, 'rgba(255,190,80,0.55)'); g.addColorStop(1, 'rgba(255,120,30,0)');
+      c.fillStyle = g; c.fillRect(x - r * 3, y - r * 3, r * 6, r * 6);
+      c.fillStyle = '#ff7a1a'; c.beginPath(); c.moveTo(x - r, y + r * 0.6); c.quadraticCurveTo(x - r * 0.4, y - r * 1.4 * f, x, y - r * 2.2 * f); c.quadraticCurveTo(x + r * 0.5, y - r * 1.2 * f, x + r, y + r * 0.6); c.fill();
+      c.fillStyle = '#ffe27a'; c.beginPath(); c.moveTo(x - r * 0.45, y + r * 0.5); c.quadraticCurveTo(x, y - r * 1.1 * f, x + r * 0.45, y + r * 0.5); c.fill();
+    }
+    function puff(x, y, r, col, al) { c.fillStyle = col.replace('A', al.toFixed(3)); c.beginPath(); c.arc(x, y, r, 0, TAU); c.arc(x + r * 0.8, y + r * 0.2, r * 0.7, 0, TAU); c.arc(x - r * 0.7, y + r * 0.25, r * 0.65, 0, TAU); c.fill(); }
+    function fireBurst(x, y, r, hue, f) { // Feuerwerksstern
+      const n = 14, al = Math.max(0, 1 - f);
+      for (let k = 0; k < n; k++) { const a = k / n * TAU, rr = r * Math.sqrt(f), px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr + f * f * r * 0.35;
+        c.strokeStyle = `hsla(${hue},95%,65%,${al * 0.6})`; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x + Math.cos(a) * rr * 0.7, y + Math.sin(a) * rr * 0.7 + f * f * r * 0.25); c.lineTo(px, py); c.stroke();
+        c.fillStyle = `hsla(${hue},100%,${80 + 20 * Math.sin(k + f * 40)}%,${al})`; c.fillRect(px - 1.2, py - 1.2, 2.4, 2.4); }
+    }
+    function drawBgEp(v) {
+      const gy = v.groundY, t = v.time, a = v.age; lastT = t;
+      if (bgAge !== a) { bgAge = a; bgEp = null; bgNext = t + 6 + Math.random() * 8; }
+      if (!bgEp && t > bgNext) { const l = BG_EPS[a] || []; if (l.length) bgEvent(l[Math.floor(Math.random() * l.length)], t); }
+      if (!bgEp) return;
+      const e = bgEp, et = t - e.t0, p = et / e.dur;
+      if (p >= 1 || et < 0) { bgEp = null; bgNext = t + 18 + Math.random() * 22; return; }
+      const fade = Math.min(1, p * 7, (1 - p) * 7), s = Math.max(1, Math.min(1.5, gy / 300));
+      c.save(); c.globalAlpha = 0.88 * fade; c.lineCap = 'round';
+      switch (e.kind) {
+        case 'vulkan': { // Ausbruch: Glut, Lavafontäne, Lavaströme, brennende Bäume
+          const vx = W * 0.62, vy = gy - gy * 0.55, pul = 0.6 + 0.4 * Math.sin(t * 9);
+          const g = c.createRadialGradient(vx, vy, 4, vx, vy, gy * 0.6); g.addColorStop(0, `rgba(255,110,30,${0.45 * pul})`); g.addColorStop(1, 'rgba(255,60,20,0)');
+          c.fillStyle = g; c.fillRect(vx - gy * 0.6, vy - gy * 0.6, gy * 1.2, gy * 1.2);
+          for (let k = 0; k < 4; k++) { const len = Math.min(1, p * 2.2 - k * 0.12); if (len <= 0) continue; const sx = vx + (k - 1.5) * 9, dir = k < 2 ? -1 : 1;
+            c.strokeStyle = '#ff5a1a'; c.lineWidth = 4 - k * 0.5; c.beginPath(); c.moveTo(sx, vy + 2);
+            for (let q = 1; q <= 10; q++) { const f = q / 10 * len; c.lineTo(sx + dir * f * gy * (0.25 + k * 0.08) + Math.sin(q * 1.7 + k) * 4, vy + f * gy * 0.5); } c.stroke();
+            c.strokeStyle = 'rgba(255,230,120,0.8)'; c.lineWidth = 1.2; c.stroke(); }
+          for (let k = 0; k < 18; k++) { const ph = ((t * 0.7 + hsh(k + e.seed)) % 1), ang = -Math.PI / 2 + (hsh(k * 3 + e.seed) - 0.5) * 1.6, sp = gy * (0.35 + hsh(k + 7) * 0.4);
+            const bx = vx + Math.cos(ang) * sp * ph, by = vy + Math.sin(ang) * sp * ph + ph * ph * gy * 0.55;
+            c.fillStyle = ph < 0.6 ? '#ffd23f' : '#ff5a1a'; c.beginPath(); c.arc(bx, by, 2.2 * (1 - ph * 0.5), 0, TAU); c.fill(); }
+          for (let k = 0; k < 7; k++) { const f = ((t * 0.18 + k / 7) % 1); puff(vx + f * 70 * Math.sin(k), vy - 20 - f * gy * 0.5, 14 + f * 40, 'rgba(50,40,40,A)', 0.55 * (1 - f)); }
+          for (let k = 0; k < 4; k++) { if (p < 0.25 + k * 0.1) continue; const x = W * (0.42 + k * 0.13) + 20; flick(x, ridgeY(x, gy) - 6, 4 * s, t * 4 + k); }
+          break;
+        }
+        case 'jagd': { // Jäger treiben ein Mammut über den Hügel
+          const x0 = -60 + p * (W + 160);
+          { const x = x0 + 50 * s, y = ridgeY(x, gy), b = Math.sin(t * 6) * 1.2;
+            c.fillStyle = '#6b4a32'; c.beginPath(); c.ellipse(x, y - 13 * s + b, 13 * s, 9 * s, 0, 0, TAU); c.fill();
+            c.beginPath(); c.arc(x + 11 * s, y - 16 * s + b, 6 * s, 0, TAU); c.fill();
+            c.fillStyle = '#4f3524'; for (let q = 0; q < 4; q++) c.fillRect(x - 9 * s + q * 5.5 * s, y - 6 * s, 3 * s, 6 * s + Math.sin(t * 6 + q * 1.6) * 1.2);
+            c.strokeStyle = '#f3e6c8'; c.lineWidth = 1.6 * s; c.beginPath(); c.moveTo(x + 14 * s, y - 12 * s + b); c.quadraticCurveTo(x + 22 * s, y - 6 * s, x + 21 * s, y - 15 * s); c.stroke();
+            c.strokeStyle = '#4f3524'; c.lineWidth = 2 * s; c.beginPath(); c.moveTo(x + 16 * s, y - 14 * s + b); c.quadraticCurveTo(x + 18 * s, y - 4 * s, x + 15 * s, y - 2 * s); c.stroke(); }
+          for (let k = 0; k < 4; k++) { const x = x0 - k * 13 * s, y = ridgeY(x, gy); tiny(x, y, s, '#8a5a32', t * 9 + k, { spear: true, tilt: 2 + Math.sin(t * 3 + k) }); }
+          break;
+        }
+        case 'wagen': { // Streitwagenrennen
+          for (let k = 0; k < 2; k++) { const x = -70 + ((p * 1.15 - k * 0.12) * (W + 140)), y = ridgeY(x, gy), col = k ? '#b8862e' : '#7e3a2a';
+            for (let q = 0; q < 6; q++) puff(x - 18 * s - q * 9, y - 3 - q, 3 + q * 1.5, 'rgba(190,170,130,A)', 0.4 - q * 0.06);
+            c.fillStyle = '#5a3a22'; c.beginPath(); c.ellipse(x + 10 * s, y - 8 * s, 7 * s, 3.5 * s, 0, 0, TAU); c.fill(); c.beginPath(); c.ellipse(x + 17 * s, y - 11 * s, 2.2 * s, 3.2 * s, 0.5, 0, TAU); c.fill();
+            c.strokeStyle = '#3a2614'; c.lineWidth = 1.2 * s; for (let q = 0; q < 4; q++) { const sw = Math.sin(t * 14 + q * 1.6) * 2.5 * s; c.beginPath(); c.moveTo(x + (5 + q * 3) * s, y - 6 * s); c.lineTo(x + (5 + q * 3) * s + sw, y); c.stroke(); }
+            c.strokeStyle = '#3a2614'; c.beginPath(); c.moveTo(x + 4 * s, y - 7 * s); c.lineTo(x - 2 * s, y - 5 * s); c.stroke();
+            c.fillStyle = col; c.fillRect(x - 8 * s, y - 9 * s, 7 * s, 5 * s);
+            c.strokeStyle = '#2a1a0a'; c.lineWidth = 1 * s; c.beginPath(); c.arc(x - 4.5 * s, y - 3 * s, 3 * s, 0, TAU); c.stroke(); const sp = t * 12; c.beginPath(); c.moveTo(x - 4.5 * s + Math.cos(sp) * 3 * s, y - 3 * s + Math.sin(sp) * 3 * s); c.lineTo(x - 4.5 * s - Math.cos(sp) * 3 * s, y - 3 * s - Math.sin(sp) * 3 * s); c.stroke();
+            tiny(x - 4.5 * s, y - 7 * s, s * 0.9, col, 0, { helm: '#c9a24a' }); }
+          break;
+        }
+        case 'signal': { // Signalfeuer werden nacheinander auf den Kuppen entzündet
+          for (let k = 0; k < 5; k++) { const x = W * (0.2 + k * 0.17), y = ridgeY(x, gy), on = p * 6 - k;
+            c.fillStyle = '#4a3420'; c.beginPath(); c.moveTo(x - 6 * s, y); c.lineTo(x, y - 8 * s); c.lineTo(x + 6 * s, y); c.fill();
+            if (on > 0) { flick(x, y - 8 * s, Math.min(1, on) * 5 * s, t * 4 + k); for (let q = 0; q < 4; q++) { const f = ((t * 0.3 + q / 4 + k * 0.2) % 1); puff(x + f * 20, y - 20 * s - f * 50, 3 + f * 9, 'rgba(70,65,60,A)', 0.4 * (1 - f) * Math.min(1, on)); } }
+            if (on > 0 && on < 1.5) tiny(x - 10 * s, y, s, '#4c6a3a', 0, { torch: true, helm: '#8a8f96' }); }
+          break;
+        }
+        case 'legion': { // Römische Legion marschiert mit Adlerstandarte
+          const x0 = -80 + p * (W + 200), step = t * 7;
+          for (let r = 0; r < 3; r++) for (let k = 0; k < 8; k++) { const x = x0 - k * 9 * s - r * 3 * s, y = ridgeY(x, gy) + r * 1.5; if (x < -10 || x > W + 10) continue;
+            tiny(x, y, s * 0.95, '#a8282a', step + k * 0.2, { helm: '#c9a24a', plume: r === 0 && k === 0 ? '#e33' : null, shield: '#b8262a', spear: true }); }
+          { const x = x0 + 12 * s, y = ridgeY(x, gy); c.strokeStyle = '#6a4a2a'; c.lineWidth = 1.2 * s; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - 24 * s); c.stroke();
+            c.fillStyle = '#d8b24a'; c.beginPath(); c.moveTo(x - 4 * s, y - 25 * s); c.lineTo(x, y - 28 * s); c.lineTo(x + 4 * s, y - 25 * s); c.lineTo(x, y - 23 * s); c.fill();
+            c.fillStyle = '#a8282a'; c.fillRect(x - 3 * s, y - 21 * s, 6 * s, 5 * s); c.fillStyle = '#d8b24a'; c.fillRect(x - 3 * s, y - 16.5 * s, 6 * s, 0.8 * s);
+            tiny(x - 2 * s, y, s, '#a8282a', step, { helm: '#c9a24a', skin: '#e0b48a' }); }
+          break;
+        }
+        case 'schlacht': { // Ritterschlacht: zwei Heere prallen aufeinander, Katapultsteine fliegen
+          const mid = W * 0.55, meet = Math.min(1, p * 3), clash = p > 0.33;
+          for (let side = -1; side <= 1; side += 2) { const col = side < 0 ? '#2f5fa8' : '#a8302f', fl = side < 0 ? '#ffd23f' : '#f4f4f4';
+            for (let k = 0; k < 7; k++) { const base = mid + side * (W * 0.5 - meet * (W * 0.5 - 14 * s)) + side * k * 10 * s, jit = clash ? Math.sin(t * 5 + k * 2) * 3 : 0, x = base + jit, y = ridgeY(x, gy);
+              if (x < -10 || x > W + 10) continue;
+              tiny(x, y, s, col, clash ? t * 3 + k : t * 10 + k, { dir: -side, helm: '#9aa0a8', shield: col, sword: clash && k < 3 ? -0.6 + Math.sin(t * 11 + k * 1.3) * 1.2 : 0.9 }); }
+            const fx = mid + side * (W * 0.5 - meet * (W * 0.5 - 14 * s)) + side * 30 * s, fy = ridgeY(fx, gy); c.strokeStyle = '#5a4030'; c.lineWidth = 1.1 * s; c.beginPath(); c.moveTo(fx, fy); c.lineTo(fx, fy - 26 * s); c.stroke();
+            c.fillStyle = col; c.beginPath(); c.moveTo(fx, fy - 26 * s); for (let q = 0; q <= 6; q++) c.lineTo(fx - side * q * 2 * s, fy - 26 * s + Math.sin(t * 6 + q) * 1.2 * s); for (let q = 6; q >= 0; q--) c.lineTo(fx - side * q * 2 * s, fy - 18 * s + Math.sin(t * 6 + q) * 1.2 * s); c.fill();
+            c.fillStyle = fl; c.fillRect(fx - side * 7 * s - 1.5 * s, fy - 23.5 * s, 3 * s, 3 * s);
+            if (clash) for (let q = 0; q < 3; q++) { const ph = ((t * 0.45 + q / 3 + (side > 0 ? 0.5 : 0)) % 1), sx = mid + side * W * 0.42, ex = mid - side * W * 0.08 + q * 12, x = sx + (ex - sx) * ph, y = ridgeY(sx, gy) - 10 - Math.sin(ph * Math.PI) * gy * 0.25;
+              c.fillStyle = '#6a625a'; c.beginPath(); c.arc(x, y, 2.6 * s, 0, TAU); c.fill(); if (ph > 0.9) puff(ex, ridgeY(ex, gy) - 4, 5 + (ph - 0.9) * 60, 'rgba(160,150,130,A)', 0.5); } }
+          if (clash) { for (let q = 0; q < 5; q++) puff(mid + Math.sin(t + q * 2) * 24 * s, ridgeY(mid, gy) - 4 - q * 3, 6 + q * 2, 'rgba(170,155,130,A)', 0.22);
+            for (let q = 0; q < 4; q++) if (Math.sin(t * 13 + q * 2.1) > 0.85) { const x = mid + (q - 1.5) * 9 * s, y = ridgeY(mid, gy) - 10 * s; c.fillStyle = '#fff6b0'; c.fillRect(x - 2, y - 0.5, 4, 1); c.fillRect(x - 0.5, y - 2, 1, 4); } }
+          break;
+        }
+        case 'burgbrand': { // Ferne Burg mit Feuer auf dem Turm, Löschkette mit Eimern
+          const x = W * 0.72, y = ridgeY(x, gy), tw = 34 * s;
+          c.fillStyle = '#7e7466'; c.fillRect(x - tw, y - 18 * s, tw * 2, 18 * s); c.fillRect(x - tw - 6 * s, y - 30 * s, 12 * s, 30 * s); c.fillRect(x + tw - 6 * s, y - 34 * s, 12 * s, 34 * s);
+          for (let q = 0; q < 6; q++) c.fillRect(x - tw + q * tw / 3, y - 21 * s, tw / 6, 3 * s);
+          c.fillStyle = '#3a3028'; c.beginPath(); c.arc(x, y - 3 * s, 5 * s, Math.PI, TAU); c.fill(); c.fillRect(x - 5 * s, y - 3 * s, 10 * s, 3 * s);
+          const hot = Math.min(1, p * 3) * (p > 0.75 ? Math.max(0.2, (1 - p) * 4) : 1);
+          flick(x + tw, y - 36 * s, 7 * s * hot, t * 4); flick(x + tw - 4 * s, y - 34 * s, 5 * s * hot, t * 4 + 2);
+          for (let q = 0; q < 6; q++) { const f = ((t * 0.22 + q / 6) % 1); puff(x + tw + f * 40, y - 46 * s - f * 70, 4 + f * 14, 'rgba(45,40,38,A)', 0.55 * (1 - f) * hot); }
+          for (let k = 0; k < 5; k++) { const px = x - tw - 20 * s - k * 9 * s; tiny(px, ridgeY(px, gy), s * 0.9, '#6a5a3a', t * 2 + k, { dir: 1 });
+            const ph = (t * 1.5 + k * 0.2) % 1; c.fillStyle = '#7a5a2a'; c.fillRect(px + (ph * 9 - 1) * s, ridgeY(px, gy) - 8 * s, 2.4 * s, 2.4 * s); }
+          if (p > 0.55) for (let q = 0; q < 8; q++) { const f = ((t * 1.2 + q / 8) % 1); c.fillStyle = 'rgba(140,190,255,0.7)'; c.fillRect(x + tw - 12 * s + f * 10 * s, y - 20 * s - Math.sin(f * Math.PI) * 18 * s, 1.5, 1.5); }
+          break;
+        }
+        case 'feuerwerk': { // Hoffest: Feuerwerk über dem Schloss
+          for (let k = 0; k < 7; k++) { const st = k * 1.4 + hsh(k + e.seed) * 0.6, lt = et - st; if (lt < 0 || lt > 3.2) continue;
+            const bx = W * (0.2 + hsh(k * 5 + e.seed) * 0.65), by = gy * (0.16 + hsh(k * 7 + e.seed) * 0.22), hue = Math.floor(hsh(k * 11 + e.seed) * 360);
+            if (lt < 1) { const y0 = ridgeY(bx, gy), y = y0 + (by - y0) * (1 - (1 - lt) * (1 - lt)); c.fillStyle = '#fff2c0'; c.fillRect(bx - 1, y - 1, 2, 3); c.strokeStyle = 'rgba(255,200,120,0.45)'; c.lineWidth = 1; c.beginPath(); c.moveTo(bx, y + 2); c.lineTo(bx + Math.sin(lt * 20), y + 14); c.stroke(); }
+            else fireBurst(bx, by, gy * 0.12, hue, (lt - 1) / 2.2); }
+          break;
+        }
+        case 'zug': { // Dampfzug fährt über die Hügelkette
+          const x0 = -60 + p * (W + 320);
+          for (let k = 0; k < 6; k++) { const x = x0 - k * 26 * s, y = ridgeY(x, gy); if (x < -40 || x > W + 40) continue;
+            if (k === 0) { c.fillStyle = '#22252a'; c.fillRect(x - 12 * s, y - 13 * s, 22 * s, 9 * s); c.fillRect(x - 12 * s, y - 20 * s, 9 * s, 8 * s); c.fillRect(x + 4 * s, y - 19 * s, 4 * s, 7 * s); c.fillStyle = '#c33'; c.fillRect(x + 9 * s, y - 7 * s, 3 * s, 3 * s); c.fillStyle = '#ffd86a'; c.fillRect(x - 10 * s, y - 18 * s, 4 * s, 3 * s);
+              for (let q = 0; q < 8; q++) { const f = ((t * 0.9 + q / 8) % 1); puff(x + 6 * s - f * 70, y - 22 * s - f * 30, 3 + f * 12, 'rgba(235,235,235,A)', 0.6 * (1 - f)); } }
+            else { c.fillStyle = k % 2 ? '#6a2a24' : '#2a4a6a'; c.fillRect(x - 11 * s, y - 15 * s, 22 * s, 11 * s); c.fillStyle = '#ffe9a8'; for (let q = 0; q < 3; q++) c.fillRect(x - 8 * s + q * 6 * s, y - 13 * s, 4 * s, 3.5 * s); c.fillStyle = '#3a3a3a'; c.fillRect(x - 12 * s, y - 16 * s, 24 * s, 1.5 * s); }
+            c.fillStyle = '#111'; for (let q = -1; q <= 1; q += 2) { c.beginPath(); c.arc(x + q * 6 * s, y - 3 * s, 2.6 * s, 0, TAU); c.fill(); } }
+          break;
+        }
+        case 'flugshow': { // Kunstflugstaffel mit farbigen Rauchstreifen
+          const cols = ['#e33b3b', '#f4f4f4', '#2f6ad8', '#ffd23f'];
+          for (let k = 0; k < 4; k++) { const off = Math.abs(k - 1.5) * 16, ph = p * 1.3 - off / W, x = -40 + ph * (W + 80) - off, y = gy * 0.3 + Math.sin(ph * 5) * gy * 0.06 + (k - 1.5) * 9;
+            c.strokeStyle = cols[k]; c.globalAlpha = 0.45 * fade; c.lineWidth = 4; c.beginPath(); for (let q = 0; q <= 20; q++) { const pp = ph - q * 0.012; c.lineTo(-40 + pp * (W + 80) - off, gy * 0.3 + Math.sin(pp * 5) * gy * 0.06 + (k - 1.5) * 9 + q * 0.4); } c.stroke();
+            c.globalAlpha = 0.95 * fade; c.fillStyle = '#5a6470'; c.beginPath(); c.moveTo(x + 9, y); c.lineTo(x - 7, y - 2); c.lineTo(x - 7, y + 2); c.fill(); c.beginPath(); c.moveTo(x, y); c.lineTo(x - 5, y - 6); c.lineTo(x - 3, y); c.lineTo(x - 5, y + 5); c.fill(); c.fillRect(x - 8, y - 4, 2, 4); }
+          break;
+        }
+        case 'flotte': { // Raumschiff-Konvoi mit Andockstrahl
+          for (let k = 0; k < 4; k++) { const x = W + 60 - p * (W + 240) + k * 46, y = gy * (0.22 + k * 0.07) + Math.sin(t * 1.5 + k) * 4, sz = k === 0 ? 1.8 : 1;
+            c.fillStyle = 'rgba(90,240,255,0.5)'; c.beginPath(); c.ellipse(x + 16 * sz, y, 10 * sz, 2 * sz, 0, 0, TAU); c.fill();
+            c.fillStyle = '#b8c2d6'; c.beginPath(); c.moveTo(x - 14 * sz, y); c.lineTo(x + 8 * sz, y - 5 * sz); c.lineTo(x + 12 * sz, y); c.lineTo(x + 8 * sz, y + 5 * sz); c.fill();
+            c.fillStyle = '#7ff6ff'; c.fillRect(x - 4 * sz, y - 1.2 * sz, 6 * sz, 1.2 * sz);
+            for (let q = 0; q < 3; q++) { c.fillStyle = Math.sin(t * 6 + q + k) > 0 ? '#ff6ab4' : '#552244'; c.fillRect(x + q * 4 * sz - 2 * sz, y + 3 * sz, 1.5, 1.5); }
+            if (k === 0 && p > 0.3 && p < 0.7) { const by = ridgeY(x, gy); const g = c.createLinearGradient(0, y, 0, by); g.addColorStop(0, 'rgba(127,246,255,0.45)'); g.addColorStop(1, 'rgba(127,246,255,0.05)'); c.fillStyle = g; c.beginPath(); c.moveTo(x - 3, y + 4); c.lineTo(x + 3, y + 4); c.lineTo(x + 18, by); c.lineTo(x - 18, by); c.fill(); } }
+          break;
+        }
+        case 'meteore': { // Meteorschauer
+          for (let k = 0; k < 10; k++) { const st = hsh(k + e.seed) * e.dur * 0.8, lt = (et - st) / 1.1; if (lt < 0 || lt > 1) continue;
+            const sx = W * (0.3 + hsh(k * 3 + e.seed) * 0.8), sy = gy * 0.05, x = sx - lt * W * 0.35, y = sy + lt * gy * 0.45;
+            const g = c.createLinearGradient(x, y, x + 60, y - 77); g.addColorStop(0, 'rgba(255,240,200,0.95)'); g.addColorStop(1, 'rgba(255,140,80,0)');
+            c.strokeStyle = g; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 60, y - 77); c.stroke(); c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, 2, 0, TAU); c.fill(); }
+          break;
+        }
+      }
+      c.restore();
+    }
     // Bewegte Teile: Wolken, Rauch, Funkeln, Blinklichter
     function drawSkyLive(v, th) {
       const gy = v.groundY, a = v.age, t = v.time;
@@ -385,6 +554,7 @@
       if (a === 8) { // Funkeln am Himmel
         for (let i = 0; i < 12; i++) { const tw = Math.sin(t * 3 + i * 1.7); if (tw < 0.6) continue; c.fillStyle = `rgba(255,255,255,${(tw - 0.6) * 2.2})`; const x = hsh(i + 70) * W, y = hsh(i + 71) * gy * 0.7; c.fillRect(x - 3, y - 0.5, 6, 1); c.fillRect(x - 0.5, y - 3, 1, 6); }
       }
+      drawBgEp(v);
     }
 
     function drawGround(v, th) {
@@ -2077,7 +2247,7 @@
       drawBar(v);
     }
 
-    return { resize, draw, muzzle, partColor, previewPlayer, drawShrine, rocketPos };
+    return { resize, draw, muzzle, partColor, previewPlayer, drawShrine, rocketPos, bgEvent: k => bgEvent(k, lastT), bgList: a => BG_EPS[a], get bgEp() { return bgEp; } };
   }
 
   root.makeRenderer = makeRenderer;
