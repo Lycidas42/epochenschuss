@@ -95,6 +95,8 @@ Zweite Welt, umschaltbar oben. Per Hand **säen, gießen, ernten** (Beet antippe
 
 **Mehr Tiere, eigene Bots** (v0.9.2): 🐐 Ziegen (Heu → Ziegenkäse, ab Bronzezeit, Käserei am Kletterfelsen), 🐇 Kaninchen (Möhren → Angorawolle, ab Eisenzeit, Stall im Gemüsegarten), 🦆 Enten (Körner → Daunen, ab Antike, Teich mit Schilf), 🦙 Alpakas (Heu → Alpakawolle, ab Mittelalter, Anden mit Webdecken), 🐝 Bienen (Zuckerwasser → Honig, ab Renaissance, Imkerhaus und Lavendel). Neue Futterarten Möhren und Zuckerwasser mit je 5 Stufen. **Bots gelten nur noch für ihren Stall**: Jedes Tier braucht eigene Fütter-, Tränk-, Hirten- und Futter-Bots, je wertvoller das Tier, desto teurer. Früher gekaufte Tierhof-Bots wurden in die vier alten Ställe übernommen.
 
+**Bots und Tiere detaillierter** (v0.9.3): Alle Bots (Farm und Tierhof) haben jetzt Rotor mit Bewegungsunschärfe, Antenne mit Blinklicht, Visier mit Augen, die in Flugrichtung schauen und sich bei der Arbeit freuen, Gelenkarme und ein Symbol ihrer Aufgabe auf der Brust. Bewegung in drei klaren Schritten: im Bogen mit Schubflamme zum Ziel fliegen, dort mit dem passenden Werkzeug arbeiten (Heugabel, Schaufel, Eimer, Melkeimer, Schere, Spaten, Bürste, Smoker, Korb, Gießkanne, Saatbeutel, Sichel, Geldbeutel, Kiste), mit Fortschrittsring und Schild („Füttert“, „Tränkt“, „Melken“ …), dann zurück zum Platz. Tiere mit Konturen, Glanzlichtern und Augen mit Lichtpunkt und Blinzeln.
+
 ## Zeitsprung (Rebirth)
 
 Sobald ein Zeitsprung möglich ist, reißt ein Zeitriss mit Portal im Himmel auf. Der Zeitsprung selbst ist eine Raketenshow: Der Schütze läuft zur Rakete, steigt ein, Countdown, und die Rakete verschwindet als Punkt im Himmel (antippen überspringt).
@@ -136,7 +138,8 @@ Das Grundspiel ist bewusst härter, damit der Zeitsprung der Kern ist. Stand Run
 | `render.js` | Grafik (Canvas 2D): Kanonen, Schütze, Hindernisse, Vogel, Himmel, Ereignisse, Munition, Schreine, Training, Aufstiegs-Show, Zeitriss und Rakete |
 | `res-render.js` | Ressourcen-Ansicht: Abbaustellen, Ressourcen-Grafiken, Tippbewegungen, Arbeiter, Lager |
 | `farm-render.js` | Farm-Ansicht: Beete, Bauer, Bots, Scheune, Markt |
-| `animal-render.js` | Tierhof: Ställe für Kühe, Schafe, Schweine, Hühner mit Trögen, Tränken, Tieren und Bots |
+| `bot-draw.js` | Gemeinsame Bot-Grafik und -Bewegung (Farm und Tierhof): fliegt sichtbar hin, arbeitet mit Werkzeug, fliegt zurück |
+| `animal-render.js` | Tierhof: Ställe für Kühe, Schafe, Schweine, Hühner, Ziegen, Kaninchen, Enten, Alpakas, Bienen mit Trögen, Tränken, Tieren und Bots |
 | `tools/sim.js` | Bot-Simulation für das Balancing (`HIT=0.5 TAPS=3 node tools/sim.js`) |
 | `tools/sim-rebirth.js` | Bot-Simulation mit Zeitsprüngen (`STALL=8 node tools/sim-rebirth.js`) |
 | `docs/rebirth-konzept.md` | Konzept Zeitsprung / Zeitwerkstatt |

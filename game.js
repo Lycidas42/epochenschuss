@@ -4,7 +4,7 @@
   const J = window.JS;
   const $ = q => document.querySelector(q);
   const SAVE = 'jushoot-v2', SCORES = 'jushoot-scores';
-  const VERSION = '0.9.2'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
+  const VERSION = '0.9.3'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
   const G = 9.81e-3; // km/s²
 
   // ---------- Speichern ----------
@@ -682,7 +682,7 @@
     view.time += dt; view.dt = dt; phaseT += dt;
     const got = J.tickRes(s, dt);
     updateFarmBadge(dt);
-    if (s.farm) { const acts = J.tickFarm(s, dt); if (acts.length && stageView === 'farm' && farmR) acts.forEach(a => { const pen = farmSub(); if (a.gold) (pen === 'feld' ? farmR : animR).money('+' + J.fmtNum(a.gold) + ' Gold'); else if (a.pen) { if (a.pen === pen) { if (a.i >= 0) animR.botAct(a.bot, a.i, a.act, a.pen, J.animalOf(a.pen)); else animR.botBuy(a.bot, a.feed); } } else if (a.i >= 0 && pen === 'feld') farmR.botAct(a.bot, a.i, a.act, a.crop, a.crop ? J.cropOf(a.crop).name : ''); }); }
+    if (s.farm) { const acts = J.tickFarm(s, dt); if (acts.length && stageView === 'farm' && farmR) acts.forEach(a => { const pen = farmSub(); if (a.gold) { (pen === 'feld' ? farmR : animR).money('+' + J.fmtNum(a.gold) + ' Gold'); if (pen === 'feld') farmR.botAct(a.bot, -1, null); } else if (a.seeds && pen === 'feld') farmR.botAct(a.bot, -1, { text: '+' + a.seeds + ' Saatgut', col: '#e8d0ff' }); else if (a.pen) { if (a.pen === pen) { if (a.i >= 0) animR.botAct(a.bot, a.i, a.act, a.pen, J.animalOf(a.pen)); else animR.botBuy(a.bot, a.feed, a.pen); } } else if (a.i >= 0 && pen === 'feld') farmR.botAct(a.bot, a.i, a.act, a.crop, a.crop ? J.cropOf(a.crop).name : ''); }); }
     if (stageView === 'res') for (const id in got) { const i = J.MATS.findIndex(m => m.id === id); if (tiles[i]) tiles[i].pop(i, got[id], true); }
     jumpPlayer(); view.act = Math.max(0, (view.act || 0) - dt * 2.2); if (view.pose === 'fire' && view.act <= 0) view.pose = 'idle';
     if (phase === 'aim' && view.bar) { view.bar.t += dt * J.stats(s).barSpeed; const f = view.bar.t % 2; view.bar.pos = f < 1 ? f : 2 - f; }

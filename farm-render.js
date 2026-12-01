@@ -251,26 +251,17 @@
       }
       c.restore(); c.restore();
     }
-    // ---------- Bots: kleine schwebende Roboter mit Propeller ----------
-    function drawBot(id, b, t) {
-      const x = b.x * W, y = b.y * H + Math.sin(t * 3 + b.ph) * 2, col = BOT_COL[id];
-      c.save(); c.translate(x, y);
-      c.fillStyle = 'rgba(0,0,0,0.18)'; c.beginPath(); c.ellipse(0, 14, 7, 2, 0, 0, TAU); c.fill();
-      c.strokeStyle = '#555'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, -9); c.lineTo(0, -12); c.stroke();
-      c.strokeStyle = '#333'; c.lineWidth = 2; const pw = 7 * Math.abs(Math.cos(t * 25)); c.beginPath(); c.moveTo(-pw, -12); c.lineTo(pw, -12); c.stroke();
-      c.fillStyle = col; rr(c, -8, -9, 16, 13, 5); c.fill(); c.fillStyle = '#1b2430'; rr(c, -5, -6, 10, 5, 2); c.fill();
-      c.fillStyle = '#7ff6ff'; c.fillRect(-3, -5, 2, 2); c.fillRect(1, -5, 2, 2);
-      if (id === 'giess' && b.work > 0) { c.fillStyle = '#4bb8ff'; for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(-3 + k * 3, 8 + ((t * 40 + k * 4) % 10), 1.2, 0, TAU); c.fill(); } }
-      if (id === 'markt') { c.fillStyle = '#c99a2e'; c.beginPath(); c.arc(0, 7, 3, 0, TAU); c.fill(); }
-      c.restore();
-    }
-
+    // ---------- Bots (gemeinsame Grafik aus bot-draw.js) ----------
+    const B = root.ESBot;
+    const BKIND = { saer: 'seeds', giess: 'can', ernte: 'sickle', markt: 'coin', saat: 'crate' };
+    const BLABEL = { saer: 'Sät', giess: 'Gießt', ernte: 'Erntet', markt: 'Verkauft', saat: 'Kauft Saatgut' };
     // Auslöser von außen
     function act(i, a, crop, name) {
       const b = slot(i); farmer.tx = (b.x + b.w * 0.18) / W; farmer.ty = (b.y + b.h * 0.95) / H; farmer.act = a; farmer.at = -0.12; farmer.crop = crop; farmer.face = 1;
       fx(i, a, crop, name);
     }
     function fx(i, a, crop, botTxt) {
+      if (i < 0) return;
       const b = slot(i), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
       if (a === 'water') for (let k = 0; k < 14; k++) parts.push({ x: cx + (Math.random() - 0.5) * b.w * 0.6, y: b.y - 4, vx: (Math.random() - 0.5) * 20, vy: 60 + Math.random() * 60, r: 1.6, life: 0.5, col: '#4bb8ff' });
       if (a === 'sow') for (let k = 0; k < 10; k++) parts.push({ x: cx, y: cy - 10, vx: (Math.random() - 0.5) * 120, vy: -40 - Math.random() * 40, g: 300, r: 1.5, life: 0.6, col: '#e8d2a0' });
@@ -278,8 +269,9 @@
       if (a === 'harvest') { for (let k = 0; k < 12; k++) parts.push({ x: cx, y: cy, vx: (Math.random() - 0.5) * 140, vy: -80 - Math.random() * 80, g: 300, r: 2, life: 0.8, col: crop === 'kuerbis' ? '#e8792a' : crop === 'mais' ? '#f2c14e' : crop === 'blume' ? '#ffd23f' : '#e2b64a' }); texts.push({ x: cx, y: cy - 10, text: '+1 ' + botTxt, life: 1.2, col: '#fff3b0' }); }
     }
     function botAct(id, i, a, crop, name) {
-      const b = bots[id]; if (!b) return;
-      if (i >= 0) { const s = slot(i); b.tx = (s.x + s.w / 2) / W; b.ty = (s.y + s.h * 0.2) / H; b.work = 0.6; fx(i, a, crop, name); }
+      const b = bots[id]; if (!b) { fx(i, a, crop, name); return; }
+      if (i >= 0) { const s = slot(i); B.push(b, { tx: (s.x + s.w / 2) / W, ty: (s.y + s.h * 0.15) / H, kind: BKIND[id], label: BLABEL[id], onWork: () => fx(i, a, crop, name) }); }
+      else B.push(b, { tx: b.hx, ty: b.hy + 0.02, kind: BKIND[id], label: BLABEL[id], onWork: () => { if (a && a.text) texts.push({ x: b.hx * W, y: b.hy * H - 14, text: a.text, life: 1.4, col: a.col || '#ffd23f' }); } });
     }
     function money(text) { texts.push({ x: W * 0.32 + 15, y: H * 0.2, text, life: 1.6, col: '#ffd23f' }); for (let k = 0; k < 10; k++) parts.push({ x: W * 0.32 + 15, y: H * 0.26, vx: (Math.random() - 0.5) * 80, vy: -60 - Math.random() * 60, g: 260, r: 2.4, life: 0.9, col: '#ffd23f' }); }
 
@@ -296,10 +288,10 @@
       J.BOTS.forEach((bd, k) => {
         if (!f.bots[bd.id]) { delete bots[bd.id]; return; }
         const home = bd.id === 'markt' ? [0.32 + 0.045, 0.2] : bd.id === 'saat' ? [0.32 - 0.03, 0.2] : [0.45 + k * 0.08, 0.16];
-        const b = bots[bd.id] || (bots[bd.id] = { x: home[0], y: home[1], tx: home[0], ty: home[1], ph: k * 2, work: 0 });
-        if (b.work > 0) b.work -= dt; else { b.tx = home[0]; b.ty = home[1]; }
-        b.x += (b.tx - b.x) * Math.min(1, dt * 4); b.y += (b.ty - b.y) * Math.min(1, dt * 4);
-        drawBot(bd.id, b, t);
+        const b = bots[bd.id] || (bots[bd.id] = B.mover(home[0], home[1], k * 2));
+        B.step(b, dt, W, H);
+        const sz = Math.max(0.9, Math.min(1.4, W / 400));
+        B.draw(c, { x: b.x * W, y: b.y * H, col: BOT_COL[bd.id], t, kind: BKIND[bd.id], b, gy: b.y * H + 24 * sz, s: sz, label: b.job && b.job.label });
       });
       drawFarmer(t);
       parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g || 0) * dt; p.life -= dt; c.globalAlpha = Math.max(0, Math.min(1, p.life * 2)); c.fillStyle = p.col; c.beginPath(); c.arc(p.x, p.y, p.r, 0, TAU); c.fill(); });
