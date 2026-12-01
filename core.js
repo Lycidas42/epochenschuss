@@ -436,11 +436,18 @@
   // Ablauf je Tier: hungrig → füttern → durstig → tränken → produziert (Timer) → ernten (melken, scheren, Trüffel, Eier)
   // Besseres Futter (teurer) verkürzt die Zeit. Tierhof-Bots sind teuer und arbeiten in allen Ställen.
   const ANIMALS = [
-    { id: 'kuh',     name: 'Kühe',     one: 'Kuh',     food: 'heu',     prod: 'milch',    pName: 'Milch',   verb: 'Melken',         time: 300, sell: 7,   buy: 12 },
-    { id: 'schaf',   name: 'Schafe',   one: 'Schaf',   food: 'heu',     prod: 'wolle',    pName: 'Wolle',   verb: 'Scheren',        time: 240, sell: 7,   buy: 30 },
-    { id: 'schwein', name: 'Schweine', one: 'Schwein', food: 'abfall',  prod: 'trueffel', pName: 'Trüffel', verb: 'Trüffel suchen', time: 360, sell: 13,  buy: 70 },
-    { id: 'huhn',    name: 'Hühner',   one: 'Huhn',    food: 'koerner', prod: 'ei',       pName: 'Eier',    verb: 'Eier sammeln',   time: 150, sell: 6.5, buy: 140 },
+    { id: 'kuh',       name: 'Kühe',      one: 'Kuh',        fem: 1, food: 'heu',     prod: 'milch',    pName: 'Milch',       verb: 'Melken',           time: 300, sell: 7,   buy: 12,   minAge: 0 },
+    { id: 'schaf',     name: 'Schafe',    one: 'Schaf',              food: 'heu',     prod: 'wolle',    pName: 'Wolle',       verb: 'Scheren',          time: 240, sell: 7,   buy: 30,   minAge: 0 },
+    { id: 'schwein',   name: 'Schweine',  one: 'Schwein',            food: 'abfall',  prod: 'trueffel', pName: 'Trüffel',     verb: 'Trüffel suchen',   time: 360, sell: 13,  buy: 70,   minAge: 0 },
+    { id: 'huhn',      name: 'Hühner',    one: 'Huhn',               food: 'koerner', prod: 'ei',       pName: 'Eier',        verb: 'Eier sammeln',     time: 150, sell: 6.5, buy: 140,  minAge: 0 },
+    // Runde 8 (Nico): weitere Tiere, jedes mit eigenen Bots
+    { id: 'ziege',     name: 'Ziegen',    one: 'Ziege',      fem: 1, food: 'heu',     prod: 'kaese',    pName: 'Ziegenkäse',  verb: 'Melken',           time: 270, sell: 10,  buy: 320,  minAge: 1 },
+    { id: 'kaninchen', name: 'Kaninchen', one: 'Kaninchen',          food: 'moehren', prod: 'angora',   pName: 'Angorawolle', verb: 'Bürsten',          time: 210, sell: 11,  buy: 700,  minAge: 2 },
+    { id: 'ente',      name: 'Enten',     one: 'Ente',       fem: 1, food: 'koerner', prod: 'daunen',   pName: 'Daunen',      verb: 'Federn sammeln',   time: 240, sell: 16,  buy: 1500, minAge: 3 },
+    { id: 'alpaka',    name: 'Alpakas',   one: 'Alpaka',             food: 'heu',     prod: 'alpaka',   pName: 'Alpakawolle', verb: 'Scheren',          time: 420, sell: 38,  buy: 3500, minAge: 4 },
+    { id: 'biene',     name: 'Bienen',    one: 'Bienenvolk',         food: 'zucker',  prod: 'honig',    pName: 'Honig',       verb: 'Honig schleudern', time: 480, sell: 55,  buy: 8000, minAge: 5 },
   ];
+  const FOODS = ['heu', 'abfall', 'koerner', 'moehren', 'zucker'];
   const PEN_MAX = 6, FEED_PACK = 5;
   const FEED_TIER = [ // Tempo ×sp, Preis je Portion (in Schüssen), Freischalten
     { sp: 1, cost: 0.25, unlock: 0 }, { sp: 1.4, cost: 0.6, unlock: 25 }, { sp: 2, cost: 1.2, unlock: 90 }, { sp: 2.8, cost: 2.2, unlock: 300 }, { sp: 4, cost: 3.6, unlock: 900 },
@@ -449,28 +456,41 @@
     heu: ['Heu', 'Kleeheu', 'Kräuterheu', 'Luzerne', 'Goldheu'],
     abfall: ['Küchenreste', 'Gemüseabfall', 'Obstreste', 'Kartoffelbrei', 'Festmahl-Reste'],
     koerner: ['Körner', 'Maisschrot', 'Weizenmix', 'Sonnenblumenkerne', 'Goldkörner'],
+    moehren: ['Möhren', 'Rübenmix', 'Löwenzahn', 'Kräuterbund', 'Goldmöhren'],
+    zucker: ['Zuckerwasser', 'Blütenpollen', 'Lavendelblüten', 'Akazienblüten', 'Gelée royale'],
   };
-  const FOOD_NAME = { heu: 'Heu', abfall: 'Abfall', koerner: 'Körner' };
+  const FOOD_NAME = { heu: 'Heu', abfall: 'Abfall', koerner: 'Körner', moehren: 'Möhren', zucker: 'Zuckerwasser' };
+  const FOOD_F = { heu: 1, abfall: 1.5, koerner: 2, moehren: 2.5, zucker: 4 };
   const ABOTS = [
     { id: 'fuetter', name: 'Fütter-Bot',   base: 120, desc: 'füttert hungrige Tiere (braucht Futter)' },
     { id: 'traenk',  name: 'Tränk-Bot',    base: 90,  desc: 'tränkt durstige Tiere' },
-    { id: 'hirte',   name: 'Hirten-Bot',   base: 220, desc: 'melkt, schert, sucht Trüffel und sammelt Eier' },
+    { id: 'hirte',   name: 'Hirten-Bot',   base: 220, desc: 'erntet: {verb}' },
     { id: 'futter',  name: 'Futter-Bot',   base: 160, desc: 'kauft das gewählte Futter nach' },
   ];
+  // Seit Runde 8 hat jeder Stall eigene Bots (Nico: für jedes neue Tier neue Bots kaufen). Alte, stallübergreifende Bots
+  // werden einmalig in die vier ersten Ställe übernommen.
+  function penBots(s, id) {
+    const f = farmOf(s), p = penOf(s, id);
+    if (!f.aMig) { f.aMig = 1; ['kuh', 'schaf', 'schwein', 'huhn'].forEach(k => { const q = penOf(s, k); q.bots = q.bots || {}; ABOTS.forEach(b => { if (f.bots[b.id]) q.bots[b.id] = Math.max(q.bots[b.id] || 0, f.bots[b.id]); }); }); ABOTS.forEach(b => { delete f.bots[b.id]; delete f.botT[b.id]; }); }
+    if (!p.bots) p.bots = {}; if (!p.botT) p.botT = {}; return p;
+  }
+  const aBotLv = (s, pen, id) => penBots(s, pen).bots[id] || 0;
+  const animalOpen = (s, id) => s.age >= (animalOf(id).minAge || 0);
   const animalOf = id => ANIMALS.find(a => a.id === id);
   const feedId = (food, k) => food + k;
   const feedName = (food, k) => FEED_NAMES[food][k];
   function penOf(s, id) { const f = farmOf(s); if (!f.pens) f.pens = {}; return f.pens[id] || (f.pens[id] = { list: [] }); }
-  function feedState(s) { const f = farmOf(s); if (!f.fs) f.fs = { stock: {}, open: { heu0: true, abfall0: true, koerner0: true }, sel: { heu: 0, abfall: 0, koerner: 0 } }; return f.fs; }
+  function feedState(s) { const f = farmOf(s); if (!f.fs) f.fs = { stock: {}, open: {}, sel: {} }; FOODS.forEach(k => { if (!f.fs.open[k + '0']) f.fs.open[k + '0'] = true; if (f.fs.sel[k] == null) f.fs.sel[k] = 0; }); return f.fs; }
   const animalCost = (s, id) => Math.round(animalOf(id).buy * fUnit(s) * Math.pow(1.9, penOf(s, id).list.length));
   const feedCost = (s, food, k) => Math.max(1, Math.round(FEED_TIER[k].cost * FEED_PACK * fUnit(s)));
-  const feedUnlockCost = (s, food, k) => Math.round(FEED_TIER[k].unlock * fUnit(s) * (food === 'heu' ? 1 : food === 'abfall' ? 1.5 : 2));
-  const aBotCost = (s, id) => { const b = ABOTS.find(x => x.id === id), lv = farmOf(s).bots[id] || 0; return Math.round(b.base * fUnit(s) * Math.pow(2.4, lv)); };
+  const feedUnlockCost = (s, food, k) => Math.round(FEED_TIER[k].unlock * fUnit(s) * FOOD_F[food]);
+  // Bots je Stall: teurer, je wertvoller das Tier
+  const aBotCost = (s, pen, id) => { const b = ABOTS.find(x => x.id === id), lv = aBotLv(s, pen, id); return Math.round(b.base * fUnit(s) * Math.pow(animalOf(pen).buy / 12, 0.45) * Math.pow(2.4, lv)); };
   const animalTime = (s, an, sp) => an.time / (sp || 1) / (1 + 0.15 * W(s, 'ewig'));
-  function buyAnimal(s, id) { const p = penOf(s, id), c = animalCost(s, id); if (p.list.length >= PEN_MAX || s.gold < c) return false; s.gold -= c; p.list.push({ st: 'hungry', t: 0, sp: 1, k: p.list.length }); return true; }
+  function buyAnimal(s, id) { const p = penOf(s, id), c = animalCost(s, id); if (!animalOpen(s, id) || p.list.length >= PEN_MAX || s.gold < c) return false; s.gold -= c; p.list.push({ st: 'hungry', t: 0, sp: 1, k: p.list.length }); return true; }
   function buyFeed(s, food, k, packs) { const fs = feedState(s), c = feedCost(s, food, k) * (packs || 1); if (!fs.open[feedId(food, k)] || s.gold < c) return false; s.gold -= c; const id = feedId(food, k); fs.stock[id] = (fs.stock[id] || 0) + FEED_PACK * (packs || 1); return true; }
   function unlockFeed(s, food, k) { const fs = feedState(s), id = feedId(food, k), c = feedUnlockCost(s, food, k); if (fs.open[id] || s.gold < c) return false; s.gold -= c; fs.open[id] = true; fs.sel[food] = k; return true; }
-  function buyABot(s, id) { const f = farmOf(s), c = aBotCost(s, id); if ((f.bots[id] || 0) >= 5 || s.gold < c) return false; s.gold -= c; f.bots[id] = (f.bots[id] || 0) + 1; return true; }
+  function buyABot(s, pen, id) { const p = penBots(s, pen), c = aBotCost(s, pen, id); if ((p.bots[id] || 0) >= 5 || s.gold < c) return false; s.gold -= c; p.bots[id] = (p.bots[id] || 0) + 1; return true; }
   // Handgriff am Tier (Tippen): macht den nächsten nötigen Schritt
   function animalAct(s, id, i) {
     const an = animalOf(id), a = penOf(s, id).list[i]; if (!a) return null;
@@ -484,7 +504,7 @@
   }
   function penTodo(s, id) {
     const f = s.farm; if (!f || !f.pens || !f.pens[id]) return [];
-    const an = animalOf(id), L = f.pens[id].list, b = k => (f.bots[k] || 0) > 0, n = st => L.filter(a => a.st === st).length, out = [];
+    const an = animalOf(id), L = f.pens[id].list, b = k => aBotLv(s, id, k) > 0, n = st => L.filter(a => a.st === st).length, out = [];
     const hu = n('hungry'), th = n('thirsty'), rd = n('ready'), fs = feedState(s), stock = fs.stock[feedId(an.food, fs.sel[an.food])] || 0;
     if (rd && !b('hirte')) out.push({ k: 'a-' + id + '-ready', icon: '✨', txt: rd + ' ' + (rd > 1 ? an.name : an.one) + ': ' + an.verb });
     if (th && !b('traenk')) out.push({ k: 'a-' + id + '-thirsty', icon: '💧', txt: th + ' ' + (th > 1 ? an.name : an.one) + ' tränken' });
@@ -497,27 +517,24 @@
     ANIMALS.forEach(an => { const p = f.pens[an.id]; if (!p) return; p.list.forEach(a => { if (a.st === 'grow') { a.t += dt; if (a.t >= animalTime(s, an, a.sp)) a.st = 'ready'; } }); });
     if (noBots) return;
     const fs = feedState(s);
-    ABOTS.forEach(b => {
-      const lv = f.bots[b.id] || 0; if (!lv) return;
-      f.botT[b.id] = (f.botT[b.id] || 0) + dt;
-      let guard = 0;
-      while (f.botT[b.id] >= botEvery(lv) && guard++ < 50) {
-        f.botT[b.id] -= botEvery(lv);
-        if (b.id === 'futter') {
-          let did = false;
-          ['heu', 'abfall', 'koerner'].forEach(food => {
-            const need = ANIMALS.filter(an => an.food === food).reduce((x, an) => x + ((f.pens[an.id] && f.pens[an.id].list.filter(a => a.st === 'hungry').length) || 0), 0), k = fs.sel[food], have = fs.stock[feedId(food, k)] || 0;
-            if (need > have) { const packs = Math.ceil((need - have) / FEED_PACK); if (buyFeed(s, food, k, packs)) { did = true; acts.push({ bot: b.id, pen: null, feed: packs * FEED_PACK }); } }
-          });
-          if (!did) { f.botT[b.id] = Math.min(f.botT[b.id], botEvery(lv)); break; }
-          continue;
+    ANIMALS.forEach(an => { const p = f.pens[an.id]; if (!p || !p.list.length) return; penBots(s, an.id);
+      ABOTS.forEach(b => {
+        const lv = p.bots[b.id] || 0; if (!lv) return;
+        p.botT[b.id] = (p.botT[b.id] || 0) + dt;
+        let guard = 0;
+        while (p.botT[b.id] >= botEvery(lv) && guard++ < 50) {
+          p.botT[b.id] -= botEvery(lv);
+          if (b.id === 'futter') {
+            const food = an.food, need = p.list.filter(a => a.st === 'hungry').length, k = fs.sel[food], have = fs.stock[feedId(food, k)] || 0;
+            if (need > have) { const packs = Math.ceil((need - have) / FEED_PACK); if (buyFeed(s, food, k, packs)) { acts.push({ bot: b.id, pen: an.id, i: -1, feed: packs * FEED_PACK }); continue; } }
+            p.botT[b.id] = Math.min(p.botT[b.id], botEvery(lv)); break;
+          }
+          const want = b.id === 'fuetter' ? 'hungry' : b.id === 'traenk' ? 'thirsty' : 'ready';
+          const i = p.list.findIndex(a => a.st === want && !(want === 'hungry' && !(fs.stock[feedId(an.food, fs.sel[an.food])] > 0)));
+          if (i < 0) { p.botT[b.id] = Math.min(p.botT[b.id], botEvery(lv)); break; }
+          const r = animalAct(s, an.id, i); if (r && r.act) acts.push({ bot: b.id, pen: an.id, i, act: r.act, prod: r.prod });
         }
-        const want = b.id === 'fuetter' ? 'hungry' : b.id === 'traenk' ? 'thirsty' : 'ready';
-        let hit = null;
-        for (const an of ANIMALS) { const p = f.pens[an.id]; if (!p) continue; const i = p.list.findIndex(a => a.st === want && !(want === 'hungry' && !(fs.stock[feedId(an.food, fs.sel[an.food])] > 0))); if (i >= 0) { hit = [an.id, i]; break; } }
-        if (!hit) { f.botT[b.id] = Math.min(f.botT[b.id], botEvery(lv)); break; }
-        const r = animalAct(s, hit[0], hit[1]); if (r && r.act) acts.push({ bot: b.id, pen: hit[0], i: hit[1], act: r.act, prod: r.prod });
-      }
+      });
     });
   }
   const PRODS = ANIMALS.map(a => a.prod);
@@ -718,6 +735,6 @@
     return nf(n / 1e9, 2) + ' Mrd.';
   }
 
-  root.JS = { ANIMALS, PEN_MAX, FEED_PACK, FEED_TIER, FOOD_NAME, ABOTS, animalOf, feedId, feedName, penOf, feedState, animalCost, feedCost, feedUnlockCost, aBotCost, animalTime, buyAnimal, buyFeed, unlockFeed, buyABot, animalAct, penTodo, goodSell, plotAge, ammoDesc, FERT_MAX, growSpeed, fertCost, buyFert, farmTodo, CROPS, BOTS, FARM_MAX, SEED_PACK, farmOf, cropOf, seedCost, sellPrice, plotCost, cropCost, botCost, farmAct, grainValue, farmSell, buySeeds, buyPlot, buyCrop, buyBot, tickFarm, W, AMMO, AMMO_PACK, ammoCost, buyAmmo, takeAmmo, goldUnit, SHRINE, shrineSum, shrineOffers, shrineCost, buyShrine, rerollCost, rerollShrines, shrineText, trainBonus, trainReward, WORKSHOP, wsList, wsBuy, wsCost, splitterFor, jumpPreview, jumpUnlocked, rebirth, migrate, newMeta, startGold, workers, P, LINES, AGES, MATS, OBS, CHALLENGES, newState, stats, quality, shotGold, obsState, obsDone, nextBlocking, ageObstaclesDone,
+  root.JS = { FOODS, FOOD_F, penBots, aBotLv, animalOpen, ANIMALS, PEN_MAX, FEED_PACK, FEED_TIER, FOOD_NAME, ABOTS, animalOf, feedId, feedName, penOf, feedState, animalCost, feedCost, feedUnlockCost, aBotCost, animalTime, buyAnimal, buyFeed, unlockFeed, buyABot, animalAct, penTodo, goodSell, plotAge, ammoDesc, FERT_MAX, growSpeed, fertCost, buyFert, farmTodo, CROPS, BOTS, FARM_MAX, SEED_PACK, farmOf, cropOf, seedCost, sellPrice, plotCost, cropCost, botCost, farmAct, grainValue, farmSell, buySeeds, buyPlot, buyCrop, buyBot, tickFarm, W, AMMO, AMMO_PACK, ammoCost, buyAmmo, takeAmmo, goldUnit, SHRINE, shrineSum, shrineOffers, shrineCost, buyShrine, rerollCost, rerollShrines, shrineText, trainBonus, trainReward, WORKSHOP, wsList, wsBuy, wsCost, splitterFor, jumpPreview, jumpUnlocked, rebirth, migrate, newMeta, startGold, workers, P, LINES, AGES, MATS, OBS, CHALLENGES, newState, stats, quality, shotGold, obsState, obsDone, nextBlocking, ageObstaclesDone,
     upgCost, upgList, canAfford, buy, tapPower, upgradesDone, canAgeUp, ageUp, resInfo, tap, resAction, tickRes, canTrade, tradeRate, trade, neededMats, offline, bonusText, chBonus, chalFor, ageRange, partLevel, partPos, fmtKm, fmtNum };
 })(typeof window !== 'undefined' ? window : globalThis);
