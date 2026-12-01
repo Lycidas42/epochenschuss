@@ -4,12 +4,12 @@
   const J = window.JS;
   const $ = q => document.querySelector(q);
   const SAVE = 'jushoot-v2', SCORES = 'jushoot-scores';
-  const VERSION = '0.9.6'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
+  const VERSION = '0.9.7'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
   const G = 9.81e-3; // km/s²
 
   // ---------- Speichern ----------
   function store(key, val) { try { if (val === undefined) return JSON.parse(localStorage.getItem(key) || 'null'); localStorage.setItem(key, JSON.stringify(val)); } catch (e) { return null; } return null; }
-  function load() { const s = store(SAVE); return s && s.v === 2 ? J.migrate(s) : null; }
+  function load() { const s = store(SAVE); return s && s.v >= 2 ? J.migrate(s) : null; }
   function save() { s.t = Date.now(); store(SAVE, s); updateScore(); }
 
   let s = null;
@@ -679,6 +679,7 @@
   // ---------- Spielschleife ----------
   let last = performance.now(), uiT = 0, saveT = 0, fps = 60;
   function frame(now) {
+    requestAnimationFrame(frame); // zuerst: ein Fehler in einer Ansicht darf das Spiel nicht einfrieren
     const rdt = Math.min(0.05, (now - last) / 1000); last = now;
     const dt = dev.slowmo ? rdt * 0.3 : rdt;
     fps = fps * 0.95 + (1 / Math.max(1e-3, rdt)) * 0.05;
@@ -734,11 +735,10 @@
     if (dev.info) { const st = J.stats(s); view.info = [`${Math.round(fps)} fps · Zoom ×${zoom.toFixed(2)} · ${Math.round(view.scale)} px/km`, `Reichweite ${J.fmtKm(st.range)} · bei ${s.angle}°/${s.power} %: ${J.fmtKm(reachNow())}`, `Schaden ${J.fmtNum(st.dmg)} · Zone ${Math.round(st.zone * 100)} % · Vorschau ${Math.round(st.preview * 100)} %`, `Schüsse ${s.shots} · Ereignis ${view.events.map(e => e.type).join('+') || '–'}`]; } else view.info = null;
     if (onCanvas()) R.draw(view);
     if (stageView === 'res') drawResStage(dt);
-    if (stageView === 'farm' && farmR) { if (farmSub() === 'feld') farmR.draw(s, view.time, dt, J); else animR.draw(s, view.time, dt, J, farmSub()); }
+    if (stageView === 'farm' && farmR) { J.farmOf(s); if (farmSub() === 'feld') farmR.draw(s, view.time, dt, J); else animR.draw(s, view.time, dt, J, farmSub()); }
     uiT += dt; saveT += dt;
     if (uiT > 0.25) { uiT = 0; tickUI(); }
     if (saveT > 5) { saveT = 0; save(); }
-    requestAnimationFrame(frame);
   }
 
   // ---------- Oberfläche ----------
@@ -972,7 +972,7 @@
   const PEN_IC = { feld: '🌾', kuh: '🐄', schaf: '🐑', schwein: '🐖', huhn: '🐔', ziege: '🐐', kaninchen: '🐇', ente: '🦆', alpaka: '🦙', biene: '🐝' }, FOOD_IC = { heu: '🌾', abfall: '🍎', koerner: '🌽', moehren: '🥕', zucker: '🌼' };
   const aFirst = an => (an.fem ? 'Erste ' : 'Erstes ') + an.one, aMore = an => 'Noch ' + (an.fem ? 'eine ' : 'ein ') + an.one;
   const farmSub = () => (s.farm && s.farm.sub) || 'feld';
-  function setFarmSub(v) { if (v !== 'feld' && !J.animalOpen(s, v)) { const an = J.animalOf(v); toast('🔒 ' + PEN_IC[v] + ' <b>' + esc(an.name) + '</b> gibt es ab der ' + esc(J.AGES[an.minAge].name) + '.'); sfx('bad'); return; } s.farm.sub = v; farmSig = ''; (v === 'feld' ? farmR : animR).resize(); $('#farmCv').setAttribute('aria-label', v === 'feld' ? 'Farm – Beete antippen' : J.animalOf(v).name + ' – Tiere antippen'); renderFarmTabs(); renderFarm(); sfx('click');
+  function setFarmSub(v) { J.farmOf(s); if (v !== 'feld' && !J.animalOpen(s, v)) { const an = J.animalOf(v); toast('🔒 ' + PEN_IC[v] + ' <b>' + esc(an.name) + '</b> gibt es ab der ' + esc(J.AGES[an.minAge].name) + '.'); sfx('bad'); return; } s.farm.sub = v; farmSig = ''; (v === 'feld' ? farmR : animR).resize(); $('#farmCv').setAttribute('aria-label', v === 'feld' ? 'Farm – Beete antippen' : J.animalOf(v).name + ' – Tiere antippen'); renderFarmTabs(); renderFarm(); sfx('click');
     if (v !== 'feld' && !J.penOf(s, v).list.length && !(s.farm.tipA || {})[v]) { (s.farm.tipA = s.farm.tipA || {})[v] = 1; const an = J.animalOf(v); toast(PEN_IC[v] + ' <b>' + an.name + '</b>: Tippe das Feld mit „+“ an, um ' + (an.fem ? 'deine erste ' : 'dein erstes ') + an.one + ' zu kaufen. Dann füttern (' + J.FOOD_NAME[an.food] + '), tränken, warten und dann „' + an.verb + '“.'); } }
   function renderFarmTabs() {
     const el = $('#farmTabs'); if (!el) return; const cur = farmSub();
