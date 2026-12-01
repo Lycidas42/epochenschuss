@@ -79,7 +79,58 @@
           c.fillStyle = g; c.beginPath(); c.arc(0, 0, r * 1.3, 0, TAU); c.fill();
         }
       }
+      itemDetail(i, r);
       c.restore();
+    }
+    // Runde 8 (Nico: Ressourcen viel ausführlicher): Konturen, Maserung, Glanz und Kleinteile über die Grundform
+    function itemDetail(i, r) {
+      const ol = (w) => { c.strokeStyle = 'rgba(30,20,12,0.55)'; c.lineWidth = Math.max(0.6, r * (w || 0.07)); c.stroke(); };
+      switch (i) {
+        case 0: // Holz: Kontur, Rinde, Jahresringe, Astloch
+          rr(c, -r, -r * 0.42, r * 1.8, r * 0.84, r * 0.3); ol();
+          c.fillStyle = 'rgba(60,35,15,0.45)'; for (let k = 0; k < 4; k++) c.fillRect(-r * 0.85 + k * r * 0.38, -r * 0.38 + (k % 2) * r * 0.5, r * 0.22, r * 0.07);
+          c.fillStyle = '#5a3a1a'; c.beginPath(); c.ellipse(-r * 0.3, r * 0.05, r * 0.11, r * 0.08, 0, 0, TAU); c.fill();
+          c.strokeStyle = '#c99a5a'; c.lineWidth = Math.max(0.5, r * 0.04); [0.3, 0.2, 0.08].forEach(f => { c.beginPath(); c.ellipse(r * 0.8, 0, r * f, r * f * 1.4, 0, 0, TAU); c.stroke(); });
+          c.beginPath(); c.ellipse(r * 0.8, 0, r * 0.3, r * 0.42, 0, 0, TAU); ol(0.05);
+          c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(-r * 0.8, -r * 0.36, r * 1.3, r * 0.08);
+          break;
+        case 1: // Stein: Kontur, Sprenkel, Meißelspuren
+          c.beginPath(); c.moveTo(-r, -r * 0.3); c.lineTo(-r * 0.4, -r * 0.75); c.lineTo(r * 0.8, -r * 0.6); c.lineTo(r, r * 0.4); c.lineTo(r * 0.2, r * 0.75); c.lineTo(-r * 0.9, r * 0.5); c.closePath(); ol();
+          c.fillStyle = 'rgba(40,38,34,0.35)'; for (let k = 0; k < 7; k++) { c.beginPath(); c.arc(-r * 0.6 + ((k * 37) % 10) / 10 * r * 1.3, -r * 0.1 + ((k * 53) % 10) / 10 * r * 0.7, r * 0.05, 0, TAU); c.fill(); }
+          c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = Math.max(0.5, r * 0.04); for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(-r * 0.5 + k * r * 0.35, -r * 0.55); c.lineTo(-r * 0.4 + k * r * 0.35, -r * 0.35); c.stroke(); }
+          break;
+        case 2: // Bronze: Prägestempel, Kontur, Lichtkante
+          c.beginPath(); c.moveTo(-r, r * 0.45); c.lineTo(r, r * 0.45); c.lineTo(r * 0.7, -r * 0.4); c.lineTo(-r * 0.7, -r * 0.4); c.closePath(); ol();
+          c.strokeStyle = 'rgba(90,45,10,0.6)'; c.lineWidth = Math.max(0.5, r * 0.05); c.beginPath(); c.arc(0, r * 0.2, r * 0.16, 0, TAU); c.stroke(); c.beginPath(); c.moveTo(-r * 0.08, r * 0.2); c.lineTo(r * 0.08, r * 0.2); c.stroke();
+          c.fillStyle = 'rgba(255,240,200,0.7)'; c.fillRect(-r * 0.66, -r * 0.42, r * 1.32, r * 0.05);
+          break;
+        case 3: // Eisenerz: Kontur, metallisches Glitzern
+          c.beginPath(); for (let k = 0; k < 9; k++) { const a = k / 9 * TAU, rad = r * (0.75 + 0.25 * Math.sin(k * 2.7)); c.lineTo(Math.cos(a) * rad, Math.sin(a) * rad * 0.85); } c.closePath(); ol();
+          c.fillStyle = 'rgba(200,215,230,0.85)'; [[0.15, -0.35], [-0.45, 0.15], [0.5, 0.35]].forEach(([a, b]) => { c.beginPath(); c.moveTo(a * r, b * r - r * 0.12); c.lineTo(a * r + r * 0.05, b * r); c.lineTo(a * r, b * r + r * 0.12); c.lineTo(a * r - r * 0.05, b * r); c.fill(); });
+          break;
+        case 4: // Seil: gedrehte Faserstriche
+          c.strokeStyle = 'rgba(110,80,40,0.7)'; c.lineWidth = Math.max(0.5, r * 0.05); [0.85, 0.55, 0.25].forEach(f => { for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; c.beginPath(); c.moveTo(Math.cos(a) * r * (f - 0.1), Math.sin(a) * r * (f - 0.1)); c.lineTo(Math.cos(a + 0.25) * r * (f + 0.1), Math.sin(a + 0.25) * r * (f + 0.1)); c.stroke(); } });
+          c.beginPath(); c.arc(0, 0, r * 0.98, 0, TAU); ol(0.05);
+          break;
+        case 5: // Stahl: Fase, Kontur, Prägung
+          rr(c, -r * 1.1, -r * 0.3, r * 2.2, r * 0.6, r * 0.12); ol();
+          c.fillStyle = 'rgba(40,50,60,0.35)'; c.fillRect(-r * 1.05, r * 0.12, r * 2.1, r * 0.14);
+          c.fillStyle = 'rgba(40,50,60,0.5)'; c.font = `700 ${Math.max(5, Math.round(r * 0.3))}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ST', r * 0.5, r * 0.02);
+          break;
+        case 6: // Pulverfass: Dauben, Kontur, Lunte
+          c.strokeStyle = 'rgba(40,25,10,0.5)'; c.lineWidth = Math.max(0.5, r * 0.04); [-0.4, 0, 0.4].forEach(f => { c.beginPath(); c.moveTo(f * r, -r * 0.95); c.quadraticCurveTo(f * r * 1.35, 0, f * r, r * 0.95); c.stroke(); });
+          c.beginPath(); c.ellipse(0, 0, r * 0.75, r, 0, 0, TAU); ol();
+          c.strokeStyle = '#d8c08a'; c.lineWidth = Math.max(0.6, r * 0.06); c.beginPath(); c.moveTo(0, -r); c.quadraticCurveTo(r * 0.3, -r * 1.3, r * 0.45, -r * 1.15); c.stroke(); c.fillStyle = '#ffb347'; c.beginPath(); c.arc(r * 0.47, -r * 1.15, r * 0.09, 0, TAU); c.fill();
+          break;
+        case 7: { // Zahnrad: Kontur, Glanz auf den Zähnen, Speichenlöcher
+          c.beginPath(); for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, rad = k % 2 ? r * 0.72 : r; c.lineTo(Math.cos(a - 0.12) * rad, Math.sin(a - 0.12) * rad); c.lineTo(Math.cos(a + 0.12) * rad, Math.sin(a + 0.12) * rad); } c.closePath(); ol();
+          c.fillStyle = '#9a958c'; for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + 0.4; c.beginPath(); c.arc(Math.cos(a) * r * 0.34, Math.sin(a) * r * 0.34, r * 0.08, 0, TAU); c.fill(); }
+          c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = Math.max(0.5, r * 0.06); c.beginPath(); c.arc(0, 0, r * 0.82, Math.PI * 1.05, Math.PI * 1.55); c.stroke();
+          break;
+        }
+        case 8: rr(c, -r * 0.78, -r * 0.78, r * 1.56, r * 1.56, r * 0.14); ol(0.05); break;
+        default: { const tw = Math.sin(Date.now() / 300 + r); c.strokeStyle = `rgba(255,255,255,${0.4 + 0.3 * tw})`; c.lineWidth = Math.max(0.6, r * 0.06); c.beginPath(); for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + tw * 0.3; c.moveTo(0, 0); c.lineTo(Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9); } c.stroke(); }
+      }
     }
 
     // ---------- Abbaustelle (Ursprung = Bodenmitte, Einheit ≈ 1 px bei Maßstab 1) ----------
@@ -323,19 +374,36 @@
       c.save(); c.translate(x, gy); c.scale(s, s);
       const sw = walk ? Math.sin(walk * 14) * 5 : 0;
       if (carryItem == null && !walk) station(type, k, t || 0);
-      c.strokeStyle = '#3a2a1c'; c.lineWidth = 5; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(-3, -16); c.lineTo(-3 + sw, -1); c.moveTo(3, -16); c.lineTo(3 - sw + (k > 0 ? 2 * k : 0), -1); c.stroke();
+      // Schatten, Hose mit Knien, Stiefel
+      c.fillStyle = 'rgba(0,0,0,0.22)'; c.beginPath(); c.ellipse(0, 0, 11, 2.4, 0, 0, TAU); c.fill();
+      const lx1 = -3 + sw, lx2 = 3 - sw + (k > 0 ? 2 * k : 0);
+      c.strokeStyle = '#1f2a3a'; c.lineWidth = 6.4; c.lineCap = 'round'; c.beginPath(); c.moveTo(-3, -16); c.lineTo(lx1, -2); c.moveTo(3, -16); c.lineTo(lx2, -2); c.stroke();
+      c.strokeStyle = '#33507a'; c.lineWidth = 5; c.beginPath(); c.moveTo(-3, -16); c.lineTo(lx1, -2); c.moveTo(3, -16); c.lineTo(lx2, -2); c.stroke();
+      c.fillStyle = '#3a2416'; [lx1, lx2].forEach(bx => { rr(c, bx - 3, -3.4, 7.5, 3.6, 1.6); c.fill(); }); c.fillStyle = '#1a120a'; [lx1, lx2].forEach(bx => c.fillRect(bx - 3, -0.6, 7.5, 0.9));
       const P = carryItem == null ? poseAt(type, k) : [0];
       c.save(); c.translate(0, -16); c.rotate(P[0]); c.translate(0, 16);
-      c.fillStyle = shirt; rr(c, -9, -38, 18, 24, 6); c.fill(); c.fillStyle = 'rgba(0,0,0,0.15)'; c.fillRect(-9, -20, 18, 3);
-      c.fillStyle = '#f0c79a'; c.beginPath(); c.arc(0, -46, 8, 0, TAU); c.fill();
-      c.fillStyle = TIER_HELM[tier]; c.beginPath(); c.arc(0, -48, 9, Math.PI, 0); c.fill(); c.fillRect(-10, -49, 20, 3); // Helm (Farbe je Werkzeug-Stufe)
-      if (tier >= 2) { c.fillStyle = '#fff6c0'; c.beginPath(); c.arc(4, -52, 2.2, 0, TAU); c.fill(); } // Helmlampe
-      c.fillStyle = '#222'; c.beginPath(); c.arc(3, -46, 1.3, 0, TAU); c.fill();
-      c.strokeStyle = '#8a3a2a'; c.lineWidth = 1; c.beginPath(); if (k > 0.5) c.arc(4, -42, 1.4, 0, TAU); else c.arc(3.5, -43, 1.8, 0.2, Math.PI - 0.6); c.stroke();
+      // Hemd mit Verlauf, Kontur, Latzhose mit Trägern und Werkzeuggürtel
+      const sg = c.createLinearGradient(-9, 0, 9, 0); sg.addColorStop(0, shirt); sg.addColorStop(1, '#24476e'); c.fillStyle = sg; rr(c, -9, -38, 18, 24, 6); c.fill(); c.strokeStyle = 'rgba(15,20,30,0.6)'; c.lineWidth = 1; c.stroke();
+      c.fillStyle = '#33507a'; rr(c, -7, -28, 14, 13, 3); c.fill(); c.strokeStyle = '#ffc53d'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-5, -28); c.lineTo(-6, -37); c.moveTo(5, -28); c.lineTo(6, -37); c.stroke();
+      c.fillStyle = '#ffc53d'; c.beginPath(); c.arc(-5, -28, 1, 0, TAU); c.arc(5, -28, 1, 0, TAU); c.fill();
+      c.fillStyle = '#6b4423'; c.fillRect(-9, -18.5, 18, 2.6); c.fillStyle = '#c9a04a'; c.fillRect(-1.5, -18.8, 3, 3);
+      c.fillStyle = 'rgba(255,255,255,0.15)'; c.fillRect(-7, -36, 4, 8);
+      // Kopf mit Ohr, Nase, Augenbraue, Bartstoppeln
+      c.fillStyle = '#e8bc8e'; rr(c, -2.5, -40, 5, 4, 1); c.fill();
+      c.fillStyle = '#f0c79a'; c.beginPath(); c.arc(0, -46, 8, 0, TAU); c.fill(); c.strokeStyle = 'rgba(90,50,25,0.55)'; c.lineWidth = 0.9; c.stroke();
+      c.fillStyle = '#e2a87a'; c.beginPath(); c.ellipse(-4.5, -45, 1.8, 2.4, 0, 0, TAU); c.fill();
+      c.fillStyle = '#e8b484'; c.beginPath(); c.moveTo(7.2, -46); c.lineTo(9.6, -43.6); c.lineTo(7, -42.8); c.fill();
+      c.fillStyle = 'rgba(90,60,40,0.25)'; c.beginPath(); c.arc(3, -41.5, 4, 0.1, Math.PI - 0.3); c.fill();
+      c.fillStyle = TIER_HELM[tier]; c.beginPath(); c.arc(0, -48, 9, Math.PI, 0); c.fill(); c.strokeStyle = 'rgba(60,40,10,0.55)'; c.lineWidth = 0.9; c.stroke(); c.fillRect(-10, -49, 21, 3); // Helm (Farbe je Werkzeug-Stufe)
+      c.fillStyle = 'rgba(255,255,255,0.45)'; c.beginPath(); c.ellipse(-3, -53, 3.4, 1.4, -0.4, 0, TAU); c.fill(); c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(-10, -47, 21, 1);
+      if (tier >= 2) { c.fillStyle = '#fff6c0'; c.beginPath(); c.arc(4, -52, 2.2, 0, TAU); c.fill(); c.fillStyle = 'rgba(255,246,192,0.25)'; c.beginPath(); c.moveTo(5, -53); c.lineTo(22, -58); c.lineTo(22, -46); c.closePath(); c.fill(); } // Helmlampe
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(3.3, -46, 1.9, 0, TAU); c.fill(); c.fillStyle = '#222'; c.beginPath(); c.arc(3.8, -46, 1.15, 0, TAU); c.fill();
+      c.strokeStyle = '#5a3a22'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(1.5, -49.2 + (k > 0.5 ? 0.8 : 0)); c.lineTo(5.5, -49.6); c.stroke();
+      c.strokeStyle = '#8a3a2a'; c.lineWidth = 1; c.beginPath(); if (k > 0.5 || carryItem != null) c.arc(4.5, -41.8, 1.3, 0, TAU); else c.arc(4, -43, 1.8, 0.2, Math.PI - 0.6); c.stroke();
+      if (carryItem != null && Math.sin((t || 0) * 3) > 0.3) { c.fillStyle = '#9fd8ff'; c.beginPath(); c.moveTo(-6, -54); c.quadraticCurveTo(-4, -50, -6, -49); c.quadraticCurveTo(-8, -50, -6, -54); c.fill(); } // Schweißtropfen beim Tragen
       c.restore();
       const shx = 3 + Math.sin(P[0]) * 18, shy = -33 + (1 - Math.cos(P[0])) * 18;
-      if (carryItem != null) { item(carryItem, 0, -60, 9, 0); limb(shx - 6, shy, -5, -54, '#f0c79a'); limb(shx, shy, 5, -54, '#f0c79a'); c.restore(); return; }
+      if (carryItem != null) { item(carryItem, 0, -62, 11, 0); limb(shx - 6, shy, -5, -54, '#f0c79a'); limb(shx, shy, 5, -54, '#f0c79a'); c.restore(); return; }
       let fx = P[1], fy = P[2], bx = P[3], by = P[4];
       if (type === 'crank') { const a = (t || 0) * 2 + Math.max(0, k) * 6; fx = 22 + Math.cos(a) * 7; fy = -28 + Math.sin(a) * 7; bx = fx - 2; by = fy + 1; c.strokeStyle = '#5a3a1f'; c.lineWidth = 2; c.beginPath(); c.moveTo(22, -28); c.lineTo(fx, fy); c.stroke(); }
       if (type === 'lever') { c.strokeStyle = tier ? TIER_MAT[tier][0] : '#8f8a80'; c.lineWidth = 3; c.beginPath(); c.moveTo(23, -8); c.lineTo(fx, fy); c.stroke(); c.fillStyle = '#c0392b'; c.beginPath(); c.arc(fx, fy, 3, 0, TAU); c.fill(); }
@@ -463,8 +531,8 @@
 
     function geom(i) {
       const s = compact ? Math.max(0.3, Math.min(1.6, Math.min(W / 250, (H - 16) / 140))) : Math.max(0.6, Math.min(2.2, Math.min(W / 330, (H - 40) / 210)));
-      const gy = compact ? Math.min(H - 8, H * 0.5 + 75 * s) : H - Math.max(26, H * 0.16), sx = W * (compact ? 0.44 : 0.47);
-      return { s, gy, sx, px: sx - 80 * s, pile: sx + 104 * s, hx: sx - 38 * s, hy: gy - 34 * s };
+      const wide = compact && W / H > 1.7, gy = compact ? Math.min(H - 8, H * 0.5 + 75 * s) : H - Math.max(26, H * 0.16), sx = W * (wide ? 0.34 : compact ? 0.44 : 0.47);
+      return { s, gy, sx, px: sx - 80 * s, pile: wide ? W - 36 * s : Math.min(sx + 104 * s, W - 40 * s), hx: sx - 38 * s, hy: gy - 34 * s };
     }
 
     function tap(i, gain) {
@@ -511,13 +579,24 @@
       // Abbaustelle
       c.save(); c.translate(g.sx + (shake > 0 ? Math.sin(shake * 80) * 2 : 0), g.gy); c.scale(s, s); site(i, t, pulse); c.restore();
       // Arbeiter: hauen an der Stelle, tragen zum Lager, laufen zurück
+      // Runde 8 (Nico: Bewegung klarer): Arbeiter stehen verteilt in zwei Reihen, jeder hat einen eigenen Takt:
+      // arbeiten (mit Splittern beim Treffer) → Stück aufheben → über dem Kopf zum Lager tragen → abladen → zurücklaufen
       const wn = st.avail ? Math.min(8, st.wk) : 0;
-      for (let w = 0; w < wn; w++) {
-        const ph = ((t / st.cycle) + w / wn) % 1, slot = g.sx + (36 + (w % 4) * 10) * s;
-        if (ph < 0.55) figure(slot, g.gy, s * 0.72, MOTION[i], strokeK((t * 0.9 + w * 0.37) % 1), '#3a6ea5', null, 0, t);
-        else if (ph < 0.8) figure(lerp(slot, g.pile - 30 * s, (ph - 0.55) / 0.25), g.gy, s * 0.72, MOTION[i], 0, '#3a6ea5', i, t + w, t);
-        else { c.save(); const x = lerp(g.pile - 30 * s, slot, (ph - 0.8) / 0.2); c.translate(x, 0); c.scale(-1, 1); c.translate(-x, 0); figure(x, g.gy, s * 0.72, MOTION[i], 0, '#3a6ea5', null, t + w, t); c.restore(); }
-      }
+      const order = []; for (let w = 0; w < wn; w++) order.push(w); order.sort((a, b) => (b % 2) - (a % 2)); // hintere Reihe zuerst
+      const dropX = Math.min(g.pile - 26 * s, W - 30 * s);
+      order.forEach(w => {
+        const back = w % 2 === 1, ws = s * (back ? 0.62 : 0.72), wy = g.gy - (back ? 7 * s : 0), span = Math.max(20 * s, dropX - 30 * s - (g.sx + 28 * s)), slot = g.sx + 28 * s + span * (wn > 1 ? w / (wn - 1) : 0.2);
+        const ph = ((t / st.cycle) + w * 0.37) % 1, shirt = ['#3a6ea5', '#a5493a', '#3a8a5a', '#8a5aa5'][w % 4];
+        if (back) { c.save(); c.globalAlpha = 0.92; }
+        if (ph < 0.55) {
+          const u = (t * 0.9 + w * 0.37) % 1, k = strokeK(u); figure(slot, wy, ws, MOTION[i], k, shirt, null, 0, t);
+          const hitNow = u >= 0.43 && u < 0.43 + dt * 0.9 + 1e-3; if (hitNow && !compact || hitNow && Math.random() < 0.6) { const col = CHIP[i]; for (let q = 0; q < 4; q++) chips.push({ x: slot + 16 * ws, y: wy - 20 * ws, vx: (Math.random() - 0.2) * 120 * s, vy: (-50 - Math.random() * 90) * s, r: (1.5 + Math.random() * 1.5) * s, col: col[q % 3], life: 0.5 }); }
+        } else if (ph < 0.62) figure(slot, wy, ws, MOTION[i], -0.4 * Math.sin((ph - 0.55) / 0.07 * Math.PI), shirt, i, 0, t); // aufheben
+        else if (ph < 0.84) figure(lerp(slot, dropX, (ph - 0.62) / 0.22), wy, ws, MOTION[i], 0, shirt, i, t * 1.4 + w, t);
+        else if (ph < 0.88) { figure(dropX, wy, ws, MOTION[i], 0, shirt, null, 0, t); if (ph < 0.845) item(i, dropX + 12 * ws, wy - 30 * ws * (1 - (ph - 0.84) / 0.005), 9 * ws, 0); }
+        else { c.save(); const x = lerp(dropX, slot, (ph - 0.88) / 0.12); c.translate(x, 0); c.scale(-1, 1); c.translate(-x, 0); figure(x, wy, ws, MOTION[i], 0, shirt, null, t * 1.6 + w, t); c.restore(); }
+        if (back) c.restore();
+      });
       if (st.wk > 8) { c.font = `700 ${Math.round(11 * s)}px Fredoka, system-ui, sans-serif`; c.fillStyle = '#fff'; c.textAlign = 'left'; c.fillText('+' + (st.wk - 8) + ' Arbeiter', g.sx + 30 * s, g.gy + 6); }
       // Der Schütze baut selbst ab
       if (actT >= 0) { actT += dt; if (actT > ACT_DUR) actT = -1; }
