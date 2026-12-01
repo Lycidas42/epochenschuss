@@ -4,7 +4,7 @@
   const J = window.JS;
   const $ = q => document.querySelector(q);
   const SAVE = 'jushoot-v2', SCORES = 'jushoot-scores';
-  const VERSION = '0.9.5'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
+  const VERSION = '0.9.6'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
   const G = 9.81e-3; // km/s²
 
   // ---------- Speichern ----------
@@ -46,6 +46,9 @@
   // ---------- Szene ----------
   const canvas = $('#stage');
   const R = makeRenderer(canvas, J);
+  // Seit Runde 8 nur 2 Stufen je Linie: Kanonen-Optik zeigt Stufe 1 als 2 und Stufe 2 als 3 (golden)
+  const VCUR = cur => { const o = {}; for (const k in cur) o[k] = [0, 2, 3][Math.min(2, cur[k] || 0)]; return o; };
+  const VIS = a => J.AGES[Math.max(0, Math.min(J.AGES.length - 1, a))].vis; // Aussehen: eines der 9 gezeichneten Grund-Zeitalter
   const view = {
     W: 0, H: 0, x0: 60, groundY: 200, scale: 1000, age: s.age, angle: s.angle, phase: 'idle', time: 0, dt: 0, cur: s.cur,
     playerX: 0, pose: 'idle', recoil: 0, flash: 0, ball: null, trail: [], stars: [], flyers: [], events: [], obstacles: [], parts: [], texts: [],
@@ -129,7 +132,7 @@
   function computePreview() {
     view.preview = [];
     if (phase === 'flight' || phase === 'land' || evOf('fog')) return;
-    const st = J.stats(s), v0 = vel(s.power), a = rad(s.angle), m = R.muzzle(s.age, s.angle, s.cur), sc = view.scale;
+    const st = J.stats(s), v0 = vel(s.power), a = rad(s.angle), m = R.muzzle(VIS(s.age), s.angle, VCUR(s.cur)), sc = view.scale;
     const x0 = m.x / sc, y0 = -m.y / sc, vx = v0 * Math.cos(a), vy = v0 * Math.sin(a);
     const T = (vy + Math.sqrt(vy * vy + 2 * G * Math.max(0, y0))) / G, tEnd = T * (dev.fullPreview ? 1 : chal ? st.chalPreview : st.preview); // nur das Anfangsstück, in Challenges kürzer
     const nP = dev.fullPreview ? 40 : 18;
@@ -272,7 +275,7 @@
     const a = rad(s.angle), v0 = vel(s.power, qq.q) * (ammo === 'pfeil' || ammo === 'riesen' ? Math.sqrt(0.85) : ammo === 'feder' ? Math.sqrt(1.4) : 1);
     const Rq = v0 * v0 / G;
     const tRef = 2 * v0 * Math.SQRT1_2 / G, tTarget = 1.7 + 0.45 * Math.log10(1 + Rq * 10);
-    const m = R.muzzle(s.age, s.angle, s.cur), sc = view.scale, wnd = evOf('wind');
+    const m = R.muzzle(VIS(s.age), s.angle, VCUR(s.cur)), sc = view.scale, wnd = evOf('wind');
     shot = { inChal: !!chal, ammo, pierced: [], bounces: 0, q: qq.q, crit: qq.crit, v0, ts: tRef / tTarget, starGold: 0, birdGold: 0, bonus: 0, blocked: null,
       predD: Rq * Math.sin(2 * a), predApex: Rq * Math.sin(a) ** 2 / 2,
       g: G * (evOf('heavy') ? 1.3 : 1) * (evOf('lowgrav') ? 0.72 : 1), wind: wnd ? wnd.wind : 0, drag: evOf('rain') ? 0.5 / tRef : 0 };
@@ -378,7 +381,7 @@
   // Trümmer leben in Weltkoordinaten (km), damit sie beim Zoomen an ihrer Stelle bleiben.
   function destroyFx(o, i, q) {
     const p = o.parts[i], sc = view.scale, [x, y] = toScreen(q.x, q.y + p.h), w = Math.max(3, p.w * sc), h = Math.max(3, p.h * sc);
-    const col = R.partColor(o.age, p.kind), G0 = 700 / sc;
+    const col = R.partColor(o.vis, p.kind), G0 = 700 / sc;
     const piece = (px, py, vx, vy, pw, ph, c2, extra) => view.debris.push(Object.assign({ x: q.x + px / sc, y: q.y + p.h - py / sc, vx: vx / sc, vy: -vy / sc, g: G0, w: pw, h: ph, sc0: sc, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 12, col: c2, life: 9 + Math.random() * 2, ph: Math.random() * 6 }, extra || {}));
     if (p.kind === 'balloon') { // Peng! Hülle zerreißt in Fetzen, die langsam herabflattern; der Korb fällt
       const cx = w / 2, cy = h * 0.42;
@@ -727,7 +730,7 @@
     view.parts = view.parts.filter(p => p.life > 0);
     view.texts.forEach(t => { t.y -= 26 * dt; t.life -= dt; });
     view.texts = view.texts.filter(t => t.life > 0);
-    view.age = view.ageFx && view.ageFx.t < 1.1 ? view.ageFx.from : s.age; view.angle = s.angle; view.phase = phase; view.cur = s.cur; view.dev = dev; view.skins = s.meta.skins; view.shrineK = [...new Set((s.shrines || []).map(x => x.k))]; view.trainN = s.meta.train.n;
+    const realAge = view.ageFx && view.ageFx.t < 1.1 ? view.ageFx.from : s.age; view.age = VIS(realAge); view.realAge = realAge; view.angle = s.angle; view.phase = phase; view.cur = VCUR(s.cur); view.dev = dev; view.skins = {}; [view.ageFx && view.ageFx.to, view.ageFx && view.ageFx.from, realAge].forEach(a => { if (a != null) view.skins[VIS(a)] = s.meta.skins[a] || 0; }); view.shrineK = [...new Set((s.shrines || []).map(x => x.k))]; view.trainN = s.meta.train.n;
     if (dev.info) { const st = J.stats(s); view.info = [`${Math.round(fps)} fps · Zoom ×${zoom.toFixed(2)} · ${Math.round(view.scale)} px/km`, `Reichweite ${J.fmtKm(st.range)} · bei ${s.angle}°/${s.power} %: ${J.fmtKm(reachNow())}`, `Schaden ${J.fmtNum(st.dmg)} · Zone ${Math.round(st.zone * 100)} % · Vorschau ${Math.round(st.preview * 100)} %`, `Schüsse ${s.shots} · Ereignis ${view.events.map(e => e.type).join('+') || '–'}`]; } else view.info = null;
     if (onCanvas()) R.draw(view);
     if (stageView === 'res') drawResStage(dt);
@@ -831,7 +834,7 @@
     const cur = s.meta.skins[s.age] || 0;
     return `<div class="skins">${SKIN_NAMES.map((n, i) => `<button class="skin ${i === cur ? 'on' : ''}" data-skin="${i}"><canvas data-skinprev="${i}"></canvas><span>${n}</span></button>`).join('')}</div>`;
   }
-  function paintSkins(root) { (root || document).querySelectorAll('canvas[data-skinprev]').forEach(cv => R.previewPlayer(cv, s.age, +cv.dataset.skinprev)); }
+  function paintSkins(root) { (root || document).querySelectorAll('canvas[data-skinprev]').forEach(cv => R.previewPlayer(cv, VIS(s.age), +cv.dataset.skinprev)); }
   function pickSkin(i) {
     s.meta.skins[s.age] = i; save(); sfx('click');
     document.querySelectorAll('.skin').forEach(b => b.classList.toggle('on', +b.dataset.skin === i));
@@ -1190,7 +1193,7 @@
     });
     h += `<button class="btn sec" data-reroll style="width:100%" ${s.gold >= J.rerollCost(s) ? '' : 'disabled'}>🎲 Neue Schreine anbieten · ${COIN()} ${J.fmtNum(J.rerollCost(s))}</button>`;
     $('#tab-shop').innerHTML = h;
-    document.querySelectorAll('canvas[data-shrinecv]').forEach(cv => R.drawShrine(cv, cv.dataset.shrinecv, s.age));
+    document.querySelectorAll('canvas[data-shrinecv]').forEach(cv => R.drawShrine(cv, cv.dataset.shrinecv, VIS(s.age)));
   }
   // Munitionsauswahl im Spielfeld (nur sichtbar, wenn Spezialmunition im Vorrat ist)
   function renderAmmoBar() {
@@ -1319,7 +1322,7 @@
       <div class="dev-grid">
         <label>Zeitalter springen <select id="devAge">${J.AGES.map((a, i) => `<option value="${i}" ${i === s.age ? 'selected' : ''}>${i + 1}. ${a.name}</option>`).join('')}</select></label>
         <label>Ereignis auslösen <select id="devEvent"><option value="">– wählen –</option>${EVENTS.map(e => `<option value="${e.type}">${e.icon} ${e.name}</option>`).join('')}</select></label>
-        <label>Hintergrund-Szene <select id="devBg"><option value="">– wählen –</option>${(R.bgList(s.age) || []).map(k => `<option value="${k}">${k}</option>`).join('')}</select></label>
+        <label>Hintergrund-Szene <select id="devBg"><option value="">– wählen –</option>${(R.bgList(VIS(s.age)) || []).map(k => `<option value="${k}">${k}</option>`).join('')}</select></label>
       </div>
       <div class="row">
         <button class="btn sec" data-menu="gold10">Gold ×10</button><button class="btn sec" data-menu="mats">+100 alle Teile</button><button class="btn sec" data-menu="hour">+1 Stunde Arbeiter</button>

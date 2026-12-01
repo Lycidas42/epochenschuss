@@ -6,17 +6,17 @@
   const P = Object.assign({
     r0: 0.06,       // Startreichweite in km (45°, volle Stärke, grünes Timing)
     kraftF: 1.25,   // Reichweite je Schusskraft-Stufe
-    ageR: 1.6,      // Reichweite je Zeitalter-Aufstieg
-    d0: 10, wuchtF: 1.35, ageD: 1.8, crit: 1.5,   // Schaden
-    hp0: 28, hpG: 4.95, hpK: 0.45,                // Leben der Hindernis-Teile
+    ageR: 1.394,    // Reichweite je Zeitalter-Aufstieg (13 Zeitalter, Ziel 1.000 km wie vorher)
+    d0: 10, wuchtF: 1.35, ageD: 1.48, crit: 1.5,  // Schaden
+    hp0: 28, hpG: 2.85, hpK: 0.45,                // Leben der Hindernis-Teile
     g0: 5, gExp: 0.85, gluckF: 1.12, partGold: 2, obsGold: 6, // Gold
     sprengSplash: 0.6, // Sprengkugel: Flächenschaden der Explosion an Nachbarteilen (Anteil vom Treffer-Schaden)
-    c0: 13, cAge: 4.85, cStep: 0.22,              // Upgrade-Kosten (Gold)
-    n0: 6, nAge: 1.85, nStep: 0.2,                // Upgrade-Kosten (Teile): wächst schneller als früher, damit Arbeiter/Werkzeug nötig bleiben
-    tap: 0.1, tapF: 0.7, cycle: 6,                // Ressourcen: Fortschritt je Klick (× tapF je Zeitalter: Klicken hilft vor allem am Anfang), Sekunden je Durchlauf pro Arbeiter
-    toolC: 20, toolG: 1.9, workC: 40, workG: 1.6, rAge: 3.9, // Ressourcen-Upgrades (Gold)
-    obsX: [0.95, 1.45, 1.85],                      // Hindernis-Positionen relativ zur Reichweite zu Beginn des Zeitalters
-    steps: 3,                                     // Stufen je Upgrade-Linie und Zeitalter
+    c0: 13, cAge: 2.866, cStep: 0.22,              // Upgrade-Kosten (Gold)
+    n0: 6, nAge: 1.507, nStep: 0.2,                // Upgrade-Kosten (Teile): wächst schneller als früher, damit Arbeiter/Werkzeug nötig bleiben
+    tap: 0.1, tapF: 0.788, cycle: 6,                // Ressourcen: Fortschritt je Klick (× tapF je Zeitalter: Klicken hilft vor allem am Anfang), Sekunden je Durchlauf pro Arbeiter
+    toolC: 20, toolG: 1.9, workC: 40, workG: 1.6, rAge: 2.479, // Ressourcen-Upgrades (Gold)
+    obsX: [1.0, 1.4],                      // Hindernis-Positionen relativ zur Reichweite zu Beginn des Zeitalters
+    steps: 2,                                     // Stufen je Upgrade-Linie und Zeitalter (Runde 8: 2 statt 3)
     goal: 1000, offlineCap: 8 * 3600,
     spK: 10, spExp: 0.4, spMin: 1, spWin: 25, wsG: 1.5,
     wsAder: 0.4, wsHaende: 0.4, wsSchlag: 0.25, wsLauf: 0.12, wsKugel: 0.25, wsPlaene: 0.07, wsLinse: 0.1, wsVogel: 0.15, wsKrit: 0.2, wsSegen: 0.1, wsMeister: 0.1, wsTrainer: 0.25, wsDaumen: 0.25, // Zeitwerkstatt je Stufe // Zeitsprung: Splitter = spK × Rekord_km^spExp, ab spMin km; Kosten-Wachstum Zeitwerkstatt
@@ -30,26 +30,39 @@
   ];
 
   // Zeitalter = Level der Kanone. Pro Zeitalter 4 Linien × 3 Stufen = 12 Upgrades und 3 Hindernisse.
+  // Runde 8 (Nico): mehr Zeitalter, dafür jedes einfacher: 13 statt 9, je 2 Hindernisse und 2 Stufen je Upgrade-Linie (8 statt 12 Upgrades).
+  // vis = Aussehen (Hintergrund, Kanone, Schütze, Hindernis-Stil) eines der 9 gezeichneten Grund-Zeitalter, m = benötigte Ressourcen (MATS-Index).
   const AGES = [
-    { name: 'Steinzeit',   cannon: 'Steinschleuder', flyer: 'Flugsaurier',    obstacles: ['Dornenhecke', 'Steinkreis', 'Mammutzaun'],
+    { name: 'Steinzeit',      vis: 0, m: [0, 1], cannon: 'Steinschleuder',  flyer: 'Flugsaurier',    obstacles: ['Dornenhecke', 'Mammutzaun'],
       items: ['Elastische Sehne', 'Scharfkantiger Stein', 'Ruhige Hand', 'Hasenpfote'] },
-    { name: 'Bronzezeit',  cannon: 'Wurfarm',        flyer: 'Kranich',        obstacles: ['Holzpalisade', 'Grabhügel', 'Bronzetor'],
+    { name: 'Jungsteinzeit',  vis: 0, m: [0, 1], cannon: 'Speerschleuder',  flyer: 'Wildgans',       obstacles: ['Steinkreis', 'Palisadendorf'],
+      items: ['Sehnenbogen', 'Feuersteinspitze', 'Kerbholz', 'Glücksknochen'], neu: true },
+    { name: 'Bronzezeit',     vis: 1, m: [1, 2], cannon: 'Wurfarm',         flyer: 'Kranich',        obstacles: ['Holzpalisade', 'Bronzetor'],
       items: ['Bronzefeder', 'Bronzekugel', 'Kerbe am Visier', 'Glücksamulett'] },
-    { name: 'Eisenzeit',   cannon: 'Balliste',       flyer: 'Rabe',           obstacles: ['Steinwall', 'Wachturm', 'Keltenfestung'],
+    { name: 'Eisenzeit',      vis: 2, m: [2, 3], cannon: 'Balliste',        flyer: 'Rabe',           obstacles: ['Steinwall', 'Keltenfestung'],
       items: ['Torsionsseile', 'Eisenbolzen', 'Zielstange', 'Rabenfeder'] },
-    { name: 'Antike',      cannon: 'Onager',         flyer: 'Adler',          obstacles: ['Römisches Kastell', 'Aquädukt', 'Legionslager'],
+    { name: 'Antike',         vis: 3, m: [3, 4], cannon: 'Onager',          flyer: 'Adler',          obstacles: ['Römisches Kastell', 'Aquädukt'],
       items: ['Gedrehte Taue', 'Granitkugel', 'Messlatte', 'Lorbeerkranz'] },
-    { name: 'Mittelalter', cannon: 'Tribok',         flyer: 'Falke',          obstacles: ['Burgmauer', 'Bergfried', 'Zugbrücke'],
+    { name: 'Wikingerzeit',   vis: 2, m: [3, 4], cannon: 'Springald',       flyer: 'Seeadler',       obstacles: ['Wachturm', 'Langhaus'],
+      items: ['Walrossleder', 'Runenstein', 'Sonnenstein', 'Thors Hammer'], neu: true },
+    { name: 'Mittelalter',    vis: 4, m: [4, 5], cannon: 'Tribok',          flyer: 'Falke',          obstacles: ['Burgmauer', 'Bergfried'],
       items: ['Gegengewicht', 'Eisenkugel', 'Peilstab', 'Wappensiegel'] },
-    { name: 'Renaissance', cannon: 'Bronzekanone',   flyer: 'Heißluftballon', obstacles: ['Bastion', 'Sternfestung', 'Zitadelle'],
+    { name: 'Renaissance',    vis: 5, m: [5, 6], cannon: 'Bronzekanone',    flyer: 'Heißluftballon', obstacles: ['Bastion', 'Sternfestung'],
       items: ['Feinpulver', 'Gusseisenkugel', 'Quadrant', 'Kaufmannssiegel'] },
-    { name: 'Industrie',   cannon: 'Dampfgeschütz',  flyer: 'Zeppelin',       obstacles: ['Panzerzug', 'Fabrikschlot', 'Stahlbrücke'],
+    { name: 'Seefahrerzeit',  vis: 5, m: [5, 6], cannon: 'Schiffskanone',   flyer: 'Albatros',       obstacles: ['Zitadelle', 'Hafenfestung'],
+      items: ['Doppelladung', 'Kettenkugel', 'Sextant', 'Schatzkarte'], neu: true },
+    { name: 'Industrie',      vis: 6, m: [6, 7], cannon: 'Dampfgeschütz',   flyer: 'Zeppelin',       obstacles: ['Panzerzug', 'Fabrikschlot'],
       items: ['Hochdruckkessel', 'Stahlgranate', 'Fernrohr', 'Aktienpaket'] },
-    { name: 'Moderne',     cannon: 'Haubitze',       flyer: 'Düsenjet',       obstacles: ['Betonbunker', 'Funkturm', 'Flakstellung'],
+    { name: 'Moderne',        vis: 7, m: [7, 8], cannon: 'Haubitze',        flyer: 'Düsenjet',       obstacles: ['Betonbunker', 'Funkturm'],
       items: ['Treibladung', 'Panzerkern', 'Laserzielgerät', 'Sternenradar'] },
-    { name: 'Zukunft',     cannon: 'Railgun',        flyer: 'Drohne',         obstacles: ['Energieschild', 'Laserturm', 'Orbitaltor'],
+    { name: 'Raumfahrtzeit',  vis: 7, m: [7, 8], cannon: 'Raketenwerfer',   flyer: 'Raumkapsel',     obstacles: ['Flakstellung', 'Startrampe'],
+      items: ['Raketentreibstoff', 'Hitzeschild-Kern', 'Bahnrechner', 'Mondstein'], neu: true },
+    { name: 'Zukunft',        vis: 8, m: [8, 9], cannon: 'Railgun',         flyer: 'Drohne',         obstacles: ['Energieschild', 'Orbitaltor'],
       items: ['Magnetspulen', 'Plasmakern', 'KI-Zielsystem', 'Quantenglück'] },
   ];
+  // Alte Zeitalter-Nummern (bis v0.9.5, 9 Zeitalter) → neue Nummern
+  const OLD_AGE = [0, 2, 3, 4, 6, 7, 9, 10, 12];
+  const ageRangeOld = a => P.r0 * Math.pow(3.125, a); // Reichweite zu Beginn eines alten Zeitalters (für Challenge-Positionen)
 
   // Ressourcen. Zeitalter a braucht MATS[a] und MATS[a+1].
   const MATS = [
@@ -64,7 +77,7 @@
     { id: 'chip',    name: 'Elektronik',   icon: '💾', place: 'Chipfabrik' },
     { id: 'plasma',  name: 'Plasma',       icon: '🔮', place: 'Fusionsreaktor' },
   ];
-  MATS.forEach((m, i) => { m.age = Math.max(0, i - 1); });
+  MATS.forEach((m, i) => { m.age = AGES.findIndex(A => A.m.includes(i)); });
 
   // ---------- Hindernisse ----------
   // Ein Hindernis besteht aus Teilen (Mauer, Turm, Flaggen …). Maße in Einheiten u = 4 % der Entfernung.
@@ -84,9 +97,9 @@
   const OBS = [];
   AGES.forEach((A, a) => {
     // Positionen von hinten nach vorn: das letzte Hindernis endet vor der maximalen Reichweite, keine Überlappung
-    const r = ageRange(a), RmA = r * Math.pow(P.kraftF, P.steps), tpls = [0, 1, 2].map(k => TEMPLATES[a <= 3 ? a + k : 3 + ((a + k) % 3)]);
+    const r = ageRange(a), RmA = r * Math.pow(P.kraftF, P.steps), tpls = AGES[a].obstacles.map((_, k) => TEMPLATES[a <= 3 ? a + k : 3 + ((a + k) % 3)]);
     const ats = []; let limit = 0.95 * RmA;
-    for (let k = 2; k >= 0; k--) {
+    for (let k = tpls.length - 1; k >= 0; k--) {
       const wU = Math.max(...tpls[k].map(t => t.dx + t.w + (t.mv ? t.mv[0] : 0)));
       ats[k] = Math.min(r * P.obsX[k], limit / (1 + 0.04 * wU));
       limit = ats[k] - 0.04 * r;
@@ -103,7 +116,7 @@
     parts.forEach(p => { if (p.on >= 0) return; const xc = p.x + p.w / 2 + (p.mv ? p.mv.ax : 0), lim = 0.8 * (Rm * Rm - xc * xc) / (2 * Rm), top = p.y + p.h + (p.mv ? p.mv.ay : 0);
       if (top > lim) p.y = Math.max(p.mv ? p.mv.ay : 0, p.y - (top - lim)); });
     const end = Math.max(...parts.map(p => p.x + p.w + (p.mv ? p.mv.ax : 0)));
-    OBS.push({ id: OBS.length, age: a, k, name, at, end, u, parts, top: Math.max(...parts.map(p => p.y + p.h + (p.mv ? p.mv.ay : 0))) });
+    OBS.push({ id: OBS.length, age: a, vis: A.vis, k, name, at, end, u, parts, top: Math.max(...parts.map(p => p.y + p.h + (p.mv ? p.mv.ay : 0))) });
   }
   // Standhöhe eines Teils: steht es auf einem zerstörten Teil, rutscht es auf dessen Unterlage
   function partLevel(o, hp, i) {
@@ -125,7 +138,7 @@
   // Positionen gelten für das Zeitalter minAge; in späteren Zeitaltern wird alles mitskaliert (chalFor).
   // Höhen-Challenge: Positionen relativ zur Start-Reichweite des Zeitalters (x, Höhe, Art, obere Höhe beim Aufzug)
   function hz(id, minAge, name, tg, r, tries, bonus, desc) {
-    const R = ageRange(minAge);
+    const R = ageRangeOld(minAge);
     return { id, minAge, name, type: 'fly', heights: true, targets: tg.map(t => [t[0] * R, Math.max(t[1] * R, r * R * 1.05), t[2], t[3] != null ? t[3] * R : null]), r: r * R, move: 0, tries, bonus, desc };
   }
   const CHALLENGES = [
@@ -154,9 +167,11 @@
     { id: 'deckensturm', minAge: 5, name: 'Deckensturm', type: 'bounce', at: 12, w: 0.7, move: 0.35, sp: 1.25, tmove: 0.05, ceil: 11, targets: [[10.2, 10.3], [13.8, 10.3]], r: 0.7, tries: 7, bonus: { gold: 0.20 }, desc: 'Ein schnelles Sprungbrett und zwei Ziele an der Decke: triff beide mit 7 Schüssen.' },
     { id: 'satellit', minAge: 8, name: 'Satellitenjagd',   type: 'fly', targets: [[500, 160], [620, 110], [700, 190], [780, 80]], r: 14, move: 0.06, tries: 6, bonus: { dmg: 0.25 }, desc: 'Triff 4 Satelliten mit 6 Schüssen.' },
   ];
-  // Challenge passend zum aktuellen Zeitalter: in späteren Zeitaltern wird alles mitskaliert, damit sie spielbar bleibt
+  // Positionen sind für die alten 9 Zeitalter angegeben: Zeitalter umnummerieren, Maßstab merken
+  CHALLENGES.forEach(c => { c.base = ageRangeOld(c.minAge); c.minAge = OLD_AGE[c.minAge]; });
+  // Challenge passend zum aktuellen Zeitalter: alles wird auf die Reichweite des Zeitalters skaliert, damit sie spielbar bleibt
   function chalFor(s, c) {
-    const k = s.age > c.minAge ? ageRange(s.age) / ageRange(c.minAge) : 1, m = x => x == null ? x : x * k;
+    const k = ageRange(Math.max(s.age, c.minAge)) / c.base, m = x => x == null ? x : x * k;
     return Object.assign({}, c, { k, at: m(c.at), w: m(c.w), r: m(c.r), u: m(c.u), ceil: m(c.ceil), targets: c.targets && c.targets.map(t => [t[0] * k, t[1] * k, t[2], t[3] != null ? t[3] * k : null]) });
   }
   const BONUS_NAME = { dmg: 'Schaden', range: 'Reichweite', gold: 'Gold' };
@@ -185,7 +200,7 @@
     { id: 'glueck',  br: 'Zeit',       icon: '🍀', name: 'Glückskind',        max: 4,  base: 4, eff: l => 'Gute Ereignisse ' + (100 + 50 * l) + ' % so häufig' },
     { id: 'trainer', br: 'Zeit',       icon: '🏋️', name: 'Trainingseifer',    max: 4,  base: 5, eff: l => 'Trainings-Boni +' + pc(P.wsTrainer * l) + ' %' },
     { id: 'meister', br: 'Zeit',       icon: '🏆', name: 'Challenge-Meister', max: 5,  base: 4, eff: l => 'Challenge-Boni +' + pc(P.wsMeister * l) + ' %' },
-    { id: 'zeitzone', br: 'Zeit',      icon: '⏳', name: 'Zeitreise-Start',   max: 5,  base: 25, costs: [25, 60, 140, 300, 600], eff: l => 'Nach dem Zeitsprung Start in der ' + AGES[l].name + ' (Hindernisse davor zerstört, Upgrades davor geschenkt)' },
+    { id: 'zeitzone', br: 'Zeit',      icon: '⏳', name: 'Zeitreise-Start',   max: 5,  base: 25, costs: [25, 60, 140, 300, 600], eff: l => 'Nach dem Zeitsprung Start in der ' + AGES[ZEIT_START[l]].name + ' (Hindernisse davor zerstört, Upgrades davor geschenkt)' },
     { id: 'blick',   br: 'Zeit',       icon: '🔭', name: 'Weitblick',         max: 4,  base: 3, eff: l => 'Flugbahn-Vorschau +' + 5 * l + ' %' },
     // Munition (Nico): dauerhafte Verbesserungen der Munitionsarten
     { id: 'vorrat',  br: 'Munition',   icon: '📦', name: 'Munitionsvorrat',   max: 5,  base: 4, eff: l => 'Start mit ' + 2 * l + ' Stück jeder Munition, Munition −' + 10 * l + ' %' },
@@ -241,12 +256,13 @@
     if (pv.win) m.winBonus = true;
     const n = newState(m);
     ['name', 'ch', 'st', 'record', 'won', 'angle', 'power'].forEach(k => { if (s[k] !== undefined) n[k] = s[k]; });
-    startLater(n, W(n, 'zeitzone'));
+    startLater(n, ZEIT_START[W(n, 'zeitzone')]);
     return { s: n, got: pv.n, km: pv.km };
   }
 
   // Zeitreise-Start (Nico): Lauf beginnt in einem späteren Zeitalter. Hindernisse davor gelten als zerstört,
   // Upgrades davor als gekauft (über ageUp), dazu etwas Startgold passend zum Zeitalter.
+  const ZEIT_START = [0, 2, 3, 4, 6, 7]; // Zeitreise-Start: Bronzezeit … Renaissance
   function startLater(s, age) {
     age = Math.min(age, AGES.length - 1);
     while (s.age < age) { OBS.filter(o => o.age === s.age).forEach(o => { s.oh[o.id] = s.oh[o.id].map(() => 0); }); if (!ageUp(s)) break; }
@@ -447,11 +463,11 @@
     { id: 'schwein',   name: 'Schweine',  one: 'Schwein',            food: 'abfall',  prod: 'trueffel', pName: 'Trüffel',     verb: 'Trüffel suchen',   time: 360, sell: 13,  buy: 70,   minAge: 0 },
     { id: 'huhn',      name: 'Hühner',    one: 'Huhn',               food: 'koerner', prod: 'ei',       pName: 'Eier',        verb: 'Eier sammeln',     time: 150, sell: 6.5, buy: 140,  minAge: 0 },
     // Runde 8 (Nico): weitere Tiere, jedes mit eigenen Bots
-    { id: 'ziege',     name: 'Ziegen',    one: 'Ziege',      fem: 1, food: 'heu',     prod: 'kaese',    pName: 'Ziegenkäse',  verb: 'Melken',           time: 270, sell: 10,  buy: 320,  minAge: 1 },
-    { id: 'kaninchen', name: 'Kaninchen', one: 'Kaninchen',          food: 'moehren', prod: 'angora',   pName: 'Angorawolle', verb: 'Bürsten',          time: 210, sell: 11,  buy: 700,  minAge: 2 },
-    { id: 'ente',      name: 'Enten',     one: 'Ente',       fem: 1, food: 'koerner', prod: 'daunen',   pName: 'Daunen',      verb: 'Federn sammeln',   time: 240, sell: 16,  buy: 1500, minAge: 3 },
-    { id: 'alpaka',    name: 'Alpakas',   one: 'Alpaka',             food: 'heu',     prod: 'alpaka',   pName: 'Alpakawolle', verb: 'Scheren',          time: 420, sell: 38,  buy: 3500, minAge: 4 },
-    { id: 'biene',     name: 'Bienen',    one: 'Bienenvolk',         food: 'zucker',  prod: 'honig',    pName: 'Honig',       verb: 'Honig schleudern', time: 480, sell: 55,  buy: 8000, minAge: 5 },
+    { id: 'ziege',     name: 'Ziegen',    one: 'Ziege',      fem: 1, food: 'heu',     prod: 'kaese',    pName: 'Ziegenkäse',  verb: 'Melken',           time: 270, sell: 10,  buy: 320,  minAge: 2 },
+    { id: 'kaninchen', name: 'Kaninchen', one: 'Kaninchen',          food: 'moehren', prod: 'angora',   pName: 'Angorawolle', verb: 'Bürsten',          time: 210, sell: 11,  buy: 700,  minAge: 3 },
+    { id: 'ente',      name: 'Enten',     one: 'Ente',       fem: 1, food: 'koerner', prod: 'daunen',   pName: 'Daunen',      verb: 'Federn sammeln',   time: 240, sell: 16,  buy: 1500, minAge: 4 },
+    { id: 'alpaka',    name: 'Alpakas',   one: 'Alpaka',             food: 'heu',     prod: 'alpaka',   pName: 'Alpakawolle', verb: 'Scheren',          time: 420, sell: 38,  buy: 3500, minAge: 6 },
+    { id: 'biene',     name: 'Bienen',    one: 'Bienenvolk',         food: 'zucker',  prod: 'honig',    pName: 'Honig',       verb: 'Honig schleudern', time: 480, sell: 55,  buy: 8000, minAge: 7 },
   ];
   const FOODS = ['heu', 'abfall', 'koerner', 'moehren', 'zucker'];
   const PEN_MAX = 6, FEED_PACK = 5;
@@ -549,7 +565,7 @@
   // ---------- Zustand ----------
   function newState(meta) {
     const s = {
-      v: 2, gold: 0, age: 0, won: false, shots: 0, record: 0, runRec: 0, angle: 45, power: 100, meta: meta || newMeta(),
+      v: 3, gold: 0, age: 0, won: false, shots: 0, record: 0, runRec: 0, angle: 45, power: 100, meta: meta || newMeta(),
       lv: { kraft: 0, wucht: 0, ziel: 0, gluck: 0 },   // Stufen gesamt
       cur: { kraft: 0, wucht: 0, ziel: 0, gluck: 0 },  // Stufen im aktuellen Zeitalter
       mats: {}, res: [], oh: OBS.map(o => o.parts.map(p => p.hp)), ch: {}, t: Date.now(),
@@ -569,6 +585,14 @@
     if (s.farm && s.farm.bots.markt && !s.farm.bots.saat) s.farm.bots.saat = 1; // Händler-Bot kaufte früher auch Saatgut: das macht jetzt der Saatgut-Bot
     if (!s.shrines) s.shrines = [];
     if (!s.meta.train) s.meta.train = { n: 0, dmg: 0, range: 0, gold: 0 };
+    if ((s.v || 2) < 3) { // Runde 8: 13 statt 9 Zeitalter – Zeitalter umrechnen, Hindernisse und Upgrade-Stufen neu aufbauen
+      const old = Math.min(8, s.age || 0), a = OLD_AGE[old];
+      const sk = {}; Object.keys(s.meta.skins || {}).forEach(k => { if (OLD_AGE[+k] != null) sk[OLD_AGE[+k]] = s.meta.skins[k]; }); s.meta.skins = sk;
+      s.age = a; s.oh = OBS.map(o => o.parts.map(p => o.age < a ? 0 : p.hp));
+      LINES.forEach(L => { s.cur[L.id] = Math.min(P.steps, s.cur[L.id] || 0); s.lv[L.id] = a * P.steps + s.cur[L.id]; });
+      if (s.farm) { const f = s.farm; if (f.plots) f.plots.length = Math.min(f.plots.length, FARM_MAX); }
+      s.v = 3;
+    }
     return s;
   }
 
@@ -579,8 +603,8 @@
       dmg: P.d0 * Math.pow(P.wuchtF, lv.wucht) * Math.pow(P.ageD, s.age) * (1 + chBonus(s, 'dmg')) * (1 + P.wsKugel * W(s, 'kugel')) * (1 + sh.dmg) * (1 + tr.dmg),
       crit: P.crit + P.wsKrit * W(s, 'krit') + sh.crit,
       // Zielhilfe zählt nur im aktuellen Zeitalter: grüne Zone und Vorschau starten jedes Zeitalter klein
-      zone: 0.10 + 0.06 * s.cur.ziel + 0.02 * W(s, 'hand') + sh.zone, // Anteil der grünen Zone an der Leiste
-      preview: 0.35 + 0.1 * s.cur.ziel + 0.05 * W(s, 'blick'),                  // Anteil der Flugbahn, der vorher gezeigt wird
+      zone: 0.10 + 0.09 * s.cur.ziel + 0.02 * W(s, 'hand') + sh.zone, // Anteil der grünen Zone an der Leiste
+      preview: 0.35 + 0.15 * s.cur.ziel + 0.05 * W(s, 'blick'),                  // Anteil der Flugbahn, der vorher gezeigt wird
       chalPreview: 0.3,                                   // in Challenges fest und kürzer
       barSpeed: 0.9,
       goldMult: Math.pow(P.gluckF, lv.gluck) * (1 + chBonus(s, 'gold')) * (1 + P.wsAder * W(s, 'ader')) * (1 + sh.gold) * (1 + tr.gold),
@@ -624,8 +648,8 @@
     const gold = Math.round(P.c0 * Math.pow(P.cAge, a) * (1 + P.cStep * idx) * disc);
     const n = Math.max(1, Math.round(P.n0 * Math.pow(P.nAge, a) * (1 + P.nStep * idx) * disc));
     const mats = {};
-    mats[MATS[a].id] = Math.ceil(n * 0.6);
-    mats[MATS[a + 1].id] = n;
+    mats[MATS[AGES[a].m[0]].id] = Math.ceil(n * 0.6);
+    mats[MATS[AGES[a].m[1]].id] = n;
     return { gold, mats };
   }
 
@@ -702,7 +726,7 @@
     return false;
   }
   // Tausch: alte, nicht mehr benötigte Ressourcen gegen die aktuell gebrauchten (Kurs nach Zeitalter, 50 % Gebühr)
-  const neededMats = s => [MATS[s.age].id, MATS[Math.min(MATS.length - 1, s.age + 1)].id];
+  const neededMats = s => AGES[s.age].m.map(i => MATS[i].id);
   const canTrade = (s, i) => s.age >= MATS[i].age && !neededMats(s).includes(MATS[i].id);
   function tradeRate(i, j) { return 2 * Math.pow(P.nAge, MATS[j].age - MATS[i].age); } // so viele von i für 1 von j
   function trade(s, i, j) {

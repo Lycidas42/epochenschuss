@@ -41,7 +41,7 @@
     const hsh = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
     let bgCache = null; // statischer Teil (Himmel, Kulisse, Hügel, Bahn) als Bild – spart Zeichenarbeit
     function drawSky(v, th) {
-      const key = v.age + '|' + W + '|' + H + '|' + v.groundY + '|' + dpr;
+      const key = v.age + '|' + v.realAge + '|' + W + '|' + H + '|' + v.groundY + '|' + dpr;
       if (!bgCache || bgCache.key !== key) {
         const cv = bgCache && bgCache.cv || document.createElement('canvas');
         cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
@@ -148,6 +148,7 @@
       // Hügel (zwei Ebenen) + Pflanzen/Häuser davor, kleine Deko auch auf dem hinteren Hügel
       hills(gy, th.hill[0], 0.55, 0.0045, 30, a === 0 ? 8 : 0);
       hazed(th, gy, a === 8 ? 0.08 : 0.2, () => midScene(a, gy, v));
+      if (v.realAge != null && J.AGES[v.realAge] && J.AGES[v.realAge].neu) hazed(th, gy, 0.15, () => ageSignature(v.realAge, gy, v));
       for (let k = 0; k < 9; k++) { const x = (hsh(k * 3 + a * 17) * 0.95 + 0.02) * W; if (x < v.x0 + 40) continue; decor(a, x, hillY(x, gy, 0.55, 0.0045, 30) + 3, 0.38 + hsh(k + 2) * 0.15, k + 20, true); }
       hills(gy, th.hill[1], 0.3, 0.008, 20, 0);
       // Gras- bzw. Lichtpunkte auf dem vorderen Hügel
@@ -190,6 +191,37 @@
       }
       if (a === 6) { // Fabrikhallen: Sheddächer, Wassertürme
         for (let k = 0; k < 3; k++) { const x = W * (0.3 + k * 0.22), y = gy - 70 - k * 8; c.strokeStyle = '#3b3633'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x - 6, y + 50); c.lineTo(x - 4, y + 12); c.moveTo(x + 6, y + 50); c.lineTo(x + 4, y + 12); c.stroke(); c.fillStyle = '#4a4540'; rr(c, x - 9, y, 18, 14, 3); c.fill(); }
+      }
+    }
+    // Runde 8: eigene Kennzeichen der neuen Zeitalter auf der mittleren Ebene (Aussehen sonst wie das Nachbar-Zeitalter)
+    function ageSignature(ra, gy, v) {
+      const hy = x => hillY(x, gy, 0.55, 0.0045, 30), minX = v.x0 + 70;
+      const at = f => { const x = Math.max(minX, W * f); return [x, hy(x)]; };
+      if (ra === 1) { // Jungsteinzeit: Langhäuser mit Strohdach, Getreidefeld, Steinkreis
+        [[0.42, 1], [0.58, 0.8]].forEach(([f, s]) => { const [x, y] = at(f), w = 46 * s, h = 14 * s; c.fillStyle = '#8a6a44'; c.fillRect(x - w / 2, y - h, w, h); c.fillStyle = '#d9b24a'; c.beginPath(); c.moveTo(x - w / 2 - 5, y - h + 2); c.lineTo(x, y - h - 18 * s); c.lineTo(x + w / 2 + 5, y - h + 2); c.fill(); c.strokeStyle = 'rgba(140,100,30,0.6)'; c.lineWidth = 1; for (let q = 0; q < 8; q++) { c.beginPath(); c.moveTo(x - w / 2 + q * w / 7, y - h + 2); c.lineTo(x - w / 2 + q * w / 7 + (x - (x - w / 2 + q * w / 7)) * 0.3, y - h - 4 * s); c.stroke(); } c.fillStyle = '#3a2416'; c.fillRect(x - 4 * s, y - 9 * s, 8 * s, 9 * s); });
+        { const [x, y] = at(0.72); c.fillStyle = '#d8c060'; c.fillRect(x - 30, y - 4, 60, 4); c.strokeStyle = '#b8962e'; c.lineWidth = 1; for (let q = 0; q < 20; q++) { c.beginPath(); c.moveTo(x - 30 + q * 3, y - 2); c.lineTo(x - 30 + q * 3, y - 8); c.stroke(); } }
+        { const [x, y] = at(0.86); c.fillStyle = '#8f8a80'; for (let q = 0; q < 6; q++) { const sx = x - 22 + q * 9; c.fillRect(sx, y - 14, 5, 14); } c.fillRect(x - 22, y - 17, 23, 4); c.fillRect(x + 5, y - 17, 23, 4); }
+      } else if (ra === 5) { // Wikingerzeit: Fjord mit Drachenboot und Langhaus mit Drachenkopf am Giebel
+        const [x0, y0] = at(0.5); c.fillStyle = 'rgba(70,120,170,0.85)'; c.beginPath(); c.ellipse(x0 + 20, y0 + 2, W * 0.2, 6, 0, 0, TAU); c.fill();
+        const bx = x0 + 10, by = y0; c.fillStyle = '#6b4423'; c.beginPath(); c.moveTo(bx - 26, by - 6); c.quadraticCurveTo(bx, by + 4, bx + 26, by - 6); c.lineTo(bx + 22, by - 2); c.lineTo(bx - 22, by - 2); c.fill();
+        c.strokeStyle = '#6b4423'; c.lineWidth = 2; c.beginPath(); c.moveTo(bx + 24, by - 5); c.quadraticCurveTo(bx + 31, by - 14, bx + 27, by - 18); c.stroke(); c.beginPath(); c.moveTo(bx - 24, by - 5); c.quadraticCurveTo(bx - 30, by - 12, bx - 26, by - 15); c.stroke();
+        c.fillStyle = '#5a3a1a'; c.fillRect(bx - 1, by - 32, 2, 28); for (let q = 0; q < 4; q++) { c.fillStyle = q % 2 ? '#f4efe0' : '#c0392b'; c.fillRect(bx - 12 + q * 6, by - 30, 6, 18); }
+        c.fillStyle = '#e2b64a'; for (let q = 0; q < 6; q++) { c.beginPath(); c.arc(bx - 16 + q * 6.4, by - 4, 2, 0, TAU); c.fill(); }
+        const [hx, hy2] = at(0.78); c.fillStyle = '#7a5230'; c.beginPath(); c.moveTo(hx - 30, hy2); c.quadraticCurveTo(hx, hy2 - 22, hx + 30, hy2); c.fill(); c.fillStyle = '#4f6a3a'; c.beginPath(); c.moveTo(hx - 32, hy2 - 4); c.quadraticCurveTo(hx, hy2 - 30, hx + 32, hy2 - 4); c.lineTo(hx + 28, hy2 - 8); c.quadraticCurveTo(hx, hy2 - 24, hx - 28, hy2 - 8); c.fill();
+        c.strokeStyle = '#5a3a1a'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(hx - 30, hy2 - 6); c.quadraticCurveTo(hx - 36, hy2 - 14, hx - 32, hy2 - 18); c.moveTo(hx + 30, hy2 - 6); c.quadraticCurveTo(hx + 36, hy2 - 14, hx + 32, hy2 - 18); c.stroke();
+      } else if (ra === 8) { // Seefahrerzeit: Meer mit Galeone, Leuchtturm
+        const [x0, y0] = at(0.4); c.fillStyle = 'rgba(60,120,180,0.85)'; c.fillRect(x0 - 20, y0 - 2, W, 6);
+        const gx = x0 + W * 0.12, gyy = y0 - 1; c.fillStyle = '#5a3a1a'; c.beginPath(); c.moveTo(gx - 30, gyy - 8); c.lineTo(gx + 26, gyy - 8); c.lineTo(gx + 20, gyy); c.lineTo(gx - 24, gyy); c.fill(); c.fillRect(gx - 30, gyy - 14, 12, 6);
+        c.fillStyle = '#e2b64a'; c.fillRect(gx - 24, gyy - 6, 44, 1.4);
+        [[-12, 30], [4, 36], [18, 24]].forEach(([mx, mh]) => { c.fillStyle = '#4a2e14'; c.fillRect(gx + mx - 0.8, gyy - 8 - mh, 1.6, mh); c.fillStyle = '#f4efe0'; for (let q = 0; q < 3; q++) { const sw = 12 - q * 2; c.beginPath(); c.moveTo(gx + mx - sw / 2, gyy - 10 - mh + q * 10 + 2); c.quadraticCurveTo(gx + mx + 3, gyy - 6 - mh + q * 10 + 2, gx + mx - sw / 2, gyy - 2 - mh + q * 10); c.lineTo(gx + mx + sw / 2, gyy - 2 - mh + q * 10); c.quadraticCurveTo(gx + mx + sw / 2 + 3, gyy - 6 - mh + q * 10 + 2, gx + mx + sw / 2, gyy - 10 - mh + q * 10 + 2); c.fill(); } });
+        c.fillStyle = '#c0392b'; c.beginPath(); c.moveTo(gx + 4, gyy - 46); c.lineTo(gx + 14, gyy - 44); c.lineTo(gx + 4, gyy - 42); c.fill();
+        const [lx, ly] = at(0.86); c.fillStyle = '#f4efe0'; c.beginPath(); c.moveTo(lx - 8, ly); c.lineTo(lx - 5, ly - 44); c.lineTo(lx + 5, ly - 44); c.lineTo(lx + 8, ly); c.fill(); c.fillStyle = '#c0392b'; [10, 26].forEach(h => c.fillRect(lx - 7 + h * 0.07, ly - h - 6, 14 - h * 0.14, 6)); c.fillStyle = '#3a3a3a'; c.fillRect(lx - 6, ly - 52, 12, 8); c.fillStyle = '#ffe27a'; c.fillRect(lx - 4, ly - 50, 8, 5); c.fillStyle = '#c0392b'; c.beginPath(); c.moveTo(lx - 7, ly - 52); c.lineTo(lx, ly - 58); c.lineTo(lx + 7, ly - 52); c.fill();
+      } else if (ra === 11) { // Raumfahrtzeit: Rakete am Startturm, Radarschüsseln
+        const [rx, ry] = at(0.66); c.strokeStyle = '#7d848c'; c.lineWidth = 1.2; for (let q = 0; q < 8; q++) { c.beginPath(); c.moveTo(rx - 22, ry - q * 9); c.lineTo(rx - 12, ry - q * 9 - 9); c.moveTo(rx - 12, ry - q * 9); c.lineTo(rx - 22, ry - q * 9 - 9); c.stroke(); } c.strokeRect(rx - 22, ry - 72, 10, 72); c.beginPath(); c.moveTo(rx - 12, ry - 50); c.lineTo(rx - 4, ry - 50); c.stroke();
+        c.fillStyle = '#f4f6f8'; rr(c, rx - 5, ry - 66, 10, 60, 3); c.fill(); c.fillStyle = '#c0392b'; c.beginPath(); c.moveTo(rx - 5, ry - 66); c.lineTo(rx, ry - 80); c.lineTo(rx + 5, ry - 66); c.fill(); c.fillStyle = '#3a3f4a'; c.fillRect(rx - 5, ry - 40, 10, 3);
+        c.fillStyle = '#c0392b'; [[-1, 1]].forEach(() => { c.beginPath(); c.moveTo(rx - 5, ry - 14); c.lineTo(rx - 10, ry - 4); c.lineTo(rx - 5, ry - 6); c.fill(); c.beginPath(); c.moveTo(rx + 5, ry - 14); c.lineTo(rx + 10, ry - 4); c.lineTo(rx + 5, ry - 6); c.fill(); });
+        c.fillStyle = '#8a929c'; c.fillRect(rx - 30, ry - 3, 60, 3);
+        [[0.84, 1], [0.92, 0.7]].forEach(([f, s]) => { const [dx, dy] = at(f); c.strokeStyle = '#9aa3ad'; c.lineWidth = 2; c.beginPath(); c.moveTo(dx, dy); c.lineTo(dx, dy - 14 * s); c.stroke(); c.fillStyle = '#e8ecf0'; c.beginPath(); c.ellipse(dx, dy - 18 * s, 11 * s, 6 * s, -0.5, 0, Math.PI); c.fill(); c.strokeStyle = '#7d848c'; c.lineWidth = 1; c.beginPath(); c.moveTo(dx, dy - 18 * s); c.lineTo(dx + 6 * s, dy - 26 * s); c.stroke(); });
       }
     }
     // Mittlere Ebene je Zeitalter: lebendige Szenen zwischen fernen und nahen Hügeln
@@ -393,10 +425,11 @@
         c.strokeStyle = `hsla(${hue},95%,65%,${al * 0.6})`; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x + Math.cos(a) * rr * 0.7, y + Math.sin(a) * rr * 0.7 + f * f * r * 0.25); c.lineTo(px, py); c.stroke();
         c.fillStyle = `hsla(${hue},100%,${80 + 20 * Math.sin(k + f * 40)}%,${al})`; c.fillRect(px - 1.2, py - 1.2, 2.4, 2.4); }
     }
+    const BG_REAL = { 1: ['jagd', 'signal'], 5: ['signal'], 8: ['feuerwerk'], 11: ['flugshow', 'meteore'] };
     function drawBgEp(v) {
       const gy = v.groundY, t = v.time, a = v.age; lastT = t;
       if (bgAge !== a) { bgAge = a; bgEp = null; bgNext = t + 6 + Math.random() * 8; }
-      if (!bgEp && t > bgNext) { const l = BG_EPS[a] || []; if (l.length) bgEvent(l[Math.floor(Math.random() * l.length)], t); }
+      if (!bgEp && t > bgNext) { const l = BG_REAL[v.realAge] || BG_EPS[a] || []; if (l.length) bgEvent(l[Math.floor(Math.random() * l.length)], t); }
       if (!bgEp) return;
       const e = bgEp, et = t - e.t0, p = et / e.dur;
       if (p >= 1 || et < 0) { bgEp = null; bgNext = t + 18 + Math.random() * 22; return; }
@@ -982,7 +1015,7 @@
         const q = J.partPos(o, i, v.time, ob.ys);
         const pw = Math.max(2, p.w * sc), ph = Math.max(2, p.h * sc);
         const hit = ob.hit[i] || 0; const px = X(q.x) + (hit > 0 ? Math.sin(hit * 50) * 3 * hit : 0), py = Y(q.y + p.h);
-        drawPart(p, px, py, pw, ph, partColor(o.age, p.kind), out, gy, o.age, st === 'active' ? 1 - hp / p.hp : 0);
+        drawPart(p, px, py, pw, ph, partColor(o.vis, p.kind), out, gy, o.vis, st === 'active' ? 1 - hp / p.hp : 0);
         if (hit > 0.5 && !out) { c.fillStyle = `rgba(255,255,255,${(hit - 0.5) * 1.2})`; c.fillRect(px, py, pw, ph); }
         if (st === 'active') bars.push([px + pw / 2, py, pw, hp / p.hp]);
       });
@@ -2190,11 +2223,11 @@
       (v.events || []).forEach(e => drawWeather(v, e));
       if (v.ageFx) { // alte Kanone schrumpft und glüht, neue springt mit Überschwingen heraus
         const t = v.ageFx.t, old = t < 1.1, k = old ? Math.max(0.05, 1 - Math.max(0, t - 0.4) / 0.7) : Math.min(1, (t - 1.1) / 0.35);
-        const sc = old ? k : (k < 1 ? k * 1.25 - Math.max(0, k - 0.8) * 1.25 : 1), age = old ? v.ageFx.from : v.ageFx.to;
+        const sc = old ? k : (k < 1 ? k * 1.25 - Math.max(0, k - 0.8) * 1.25 : 1), age = J.AGES[old ? v.ageFx.from : v.ageFx.to].vis;
         c.save(); c.translate(cx, gy); c.scale(sc, sc); if (old) c.rotate(Math.sin(t * 30) * 0.05 * (t > 0.4 ? 1 : 0)); c.translate(-cx, -gy);
         if (old && t > 0.4) { c.shadowColor = '#fff3b0'; c.shadowBlur = 30; }
         drawCannon(v, cx, gy, age, v.angle, 0, old ? { kraft: 3, wucht: 3, ziel: 3, gluck: 3 } : null); c.restore();
-        const pa = t < 1.1 ? v.ageFx.from : v.ageFx.to; drawPlayer(v, v.playerX, gy, pa, v.time, 'idle', (v.skins || {})[pa], 0);
+        const pa = J.AGES[t < 1.1 ? v.ageFx.from : v.ageFx.to].vis; drawPlayer(v, v.playerX, gy, pa, v.time, 'idle', (v.skins || {})[pa], 0);
       } else {
         drawCannon(v, cx, gy, v.age, v.angle, v.recoil, v.cur);
         drawAddons(v, cx, gy, v.age, v.angle, v.cur);
