@@ -4,6 +4,7 @@
   const TAU = Math.PI * 2;
   function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); }
   const hsh = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const CROP_COL = { weizen: '#e2b64a', kartoffel: '#a0703c', mais: '#f2c14e', tomate: '#e2302b', kuerbis: '#e8792a', erdbeere: '#e2203b', blume: '#ffd23f', traube: '#8a3aa8', gold: '#ffd23f', stern: '#fff27a' };
   const BOT_COL = { saer: '#5ee07a', giess: '#4bb8ff', ernte: '#ff8a3d', markt: '#ffd23f', saat: '#c9a0ff' };
 
   function makeFarmRenderer(canvas) {
@@ -19,7 +20,7 @@
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     }
     // Beet-Raster: 5 Spalten × 4 Reihen (20 Beete)
-    const COLS = 5, ROWS = 4, NP = COLS * ROWS;
+    const COLS = 6, ROWS = 5, NP = COLS * ROWS;
     function field() { const top = H * 0.37, fx = W * 0.03, fw = W * 0.94, fh = H - top - 6; return { fx, top, fw, fh, cw: fw / COLS, ch: fh / ROWS }; }
     function slot(i) { const f = field(), col = i % COLS, row = Math.floor(i / COLS); return { x: f.fx + col * f.cw + 3, y: f.top + row * f.ch + 3, w: f.cw - 6, h: f.ch - 6 }; }
     function slotAt(px, py) { for (let i = 0; i < NP; i++) { const b = slot(i); if (px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) return i; } return -1; }
@@ -130,6 +131,30 @@
         c.fillStyle = '#5ea83a'; c.beginPath(); c.ellipse(-4, -9, 4, 2, -0.5, 0, TAU); c.fill();
         c.fillStyle = '#ffd23f'; for (let q = 0; q < 10; q++) { const a = q / 10 * TAU; c.beginPath(); c.ellipse(Math.cos(a) * 5, -24 + Math.sin(a) * 5, 2.6, 1.3, a, 0, TAU); c.fill(); }
         c.fillStyle = '#6b4423'; c.beginPath(); c.arc(0, -24, 3.6, 0, TAU); c.fill();
+      } else if (id === 'kartoffel') { // Kartoffelstaude mit Blüten, Knollen schauen heraus
+        c.fillStyle = '#a0703c'; [[-4, -1.5], [3, -1], [-0.5, -0.5]].forEach(([kx, ky]) => { c.beginPath(); c.ellipse(kx, ky, 3, 2.2, 0.3, 0, TAU); c.fill(); }); c.fillStyle = 'rgba(60,30,10,0.5)'; c.fillRect(-4.5, -2, 0.8, 0.8); c.fillRect(2.6, -1.4, 0.8, 0.8);
+        c.fillStyle = '#4f8a3a'; [[-5, -9, -0.6], [5, -10, 0.6], [0, -13, 0], [-3, -15, -0.3], [3, -15, 0.3]].forEach(([lx, ly, ro]) => { c.beginPath(); c.ellipse(lx, ly, 3.6, 2.2, ro, 0, TAU); c.fill(); });
+        c.fillStyle = '#6cb04a'; [[-4, -10], [4, -11], [0, -14]].forEach(([lx, ly]) => { c.beginPath(); c.ellipse(lx, ly, 2, 1.1, 0, 0, TAU); c.fill(); });
+        c.fillStyle = '#fff'; [[-2, -18], [2.5, -17.5]].forEach(([bx, by]) => { for (let q = 0; q < 5; q++) { const a = q / 5 * TAU; c.beginPath(); c.arc(bx + Math.cos(a) * 1.2, by + Math.sin(a) * 1.2, 0.9, 0, TAU); c.fill(); } }); c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(-2, -18, 0.6, 0, TAU); c.arc(2.5, -17.5, 0.6, 0, TAU); c.fill();
+      } else if (id === 'tomate') { // Tomate am Stab
+        c.strokeStyle = '#a0703c'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(3, 1); c.lineTo(3, -24); c.stroke();
+        c.strokeStyle = '#3f7a2a'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(-1, -12, 1, -22); c.stroke();
+        c.fillStyle = '#4f8a3a'; [[-4, -8, -0.5], [4, -12, 0.5], [-4, -17, -0.4], [4, -20, 0.4]].forEach(([lx, ly, ro]) => { c.beginPath(); c.ellipse(lx, ly, 3.4, 1.8, ro, 0, TAU); c.fill(); });
+        [[-3, -11], [3, -15], [-2, -20], [1, -6]].forEach(([tx, ty], q) => { c.fillStyle = q === 3 ? '#e8a040' : '#e2302b'; c.beginPath(); c.arc(tx, ty, 2.6, 0, TAU); c.fill(); c.fillStyle = 'rgba(255,255,255,0.5)'; c.beginPath(); c.arc(tx - 0.8, ty - 0.9, 0.7, 0, TAU); c.fill(); c.fillStyle = '#3f7a2a'; c.fillRect(tx - 1, ty - 3, 2, 1); });
+      } else if (id === 'erdbeere') { // niedrige Erdbeerpflanze mit Früchten
+        c.fillStyle = '#3f8a3a'; for (let q = 0; q < 5; q++) { const a = -Math.PI + q / 4 * Math.PI; c.beginPath(); c.ellipse(Math.cos(a) * 5, -4 + Math.sin(a) * 4, 3.2, 2.2, a, 0, TAU); c.fill(); }
+        c.fillStyle = '#5aa83a'; c.beginPath(); c.ellipse(0, -7, 2.6, 1.8, 0, 0, TAU); c.fill();
+        [[-5, -1], [4, -1.5], [0.5, 0]].forEach(([ex, ey]) => { c.fillStyle = '#e2203b'; c.beginPath(); c.moveTo(ex - 2.4, ey - 2.4); c.quadraticCurveTo(ex, ey - 3.4, ex + 2.4, ey - 2.4); c.quadraticCurveTo(ex + 2, ey + 1, ex, ey + 2.4); c.quadraticCurveTo(ex - 2, ey + 1, ex - 2.4, ey - 2.4); c.fill(); c.fillStyle = '#ffe27a'; for (let q = 0; q < 4; q++) c.fillRect(ex - 1.2 + (q % 2) * 1.8, ey - 1.4 + Math.floor(q / 2) * 1.6, 0.5, 0.5); c.fillStyle = '#3f8a3a'; c.fillRect(ex - 1.5, ey - 3.2, 3, 0.9); });
+      } else if (id === 'traube') { // Weinrebe am Spalier mit Trauben
+        c.strokeStyle = '#8a5a2b'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-7, 0); c.lineTo(-7, -22); c.moveTo(7, 0); c.lineTo(7, -22); c.moveTo(-8, -20); c.lineTo(8, -20); c.stroke();
+        c.strokeStyle = '#6b4423'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(-3, -10, 0, -19); c.stroke();
+        c.fillStyle = '#4f8a3a'; [[-4, -19], [4, -20], [0, -22]].forEach(([lx, ly]) => { c.beginPath(); c.arc(lx, ly, 3.2, 0, TAU); c.fill(); });
+        [[-3, -15], [3.5, -16]].forEach(([gx, gy]) => { for (let r = 0; r < 4; r++) for (let q = 0; q <= 3 - r; q++) { c.fillStyle = (r + q) % 2 ? '#6a2a8a' : '#8a3aa8'; c.beginPath(); c.arc(gx + (q - (3 - r) / 2) * 1.9, gy + r * 1.8, 1.1, 0, TAU); c.fill(); } c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(gx - 1.5, gy - 0.4, 0.6, 0.6); });
+      } else if (id === 'stern') { // Sternfrucht: leuchtende Sternenpflanze
+        c.strokeStyle = '#3f8a6a'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(3, -10, 0, -20); c.stroke();
+        c.fillStyle = '#4fb88a'; [[-4, -8, -0.6], [4, -13, 0.6]].forEach(([lx, ly, ro]) => { c.beginPath(); c.ellipse(lx, ly, 3.6, 1.6, ro, 0, TAU); c.fill(); });
+        const gl = 0.6 + 0.4 * Math.sin(t * 3 + k); const g = c.createRadialGradient(0, -22, 0, 0, -22, 9); g.addColorStop(0, `rgba(255,240,150,${0.7 * gl})`); g.addColorStop(1, 'rgba(255,240,150,0)'); c.fillStyle = g; c.fillRect(-9, -31, 18, 18);
+        c.fillStyle = '#ffd23f'; c.beginPath(); for (let q = 0; q < 10; q++) { const a = -Math.PI / 2 + q / 10 * TAU, r = q % 2 ? 2.2 : 5; c.lineTo(Math.cos(a) * r, -22 + Math.sin(a) * r); } c.closePath(); c.fill(); c.strokeStyle = '#e2a020'; c.lineWidth = 0.6; c.stroke();
       }
       c.restore();
     }
@@ -235,7 +260,7 @@
         } else {
           const q = (p - 0.7) / 0.3, up = Math.sin(q * Math.PI / 2);
           const [hx, hy] = arm(4, -15, -1.2 - 0.4 * up, -1.5 - 0.3 * up, skin); arm(-4, -15, -1.4 - 0.4 * up, -1.6, skin);
-          c.fillStyle = farmer.crop === 'kuerbis' ? '#e8792a' : farmer.crop === 'mais' ? '#f2c14e' : farmer.crop === 'blume' ? '#ffd23f' : farmer.crop === 'gold' ? '#ffd23f' : '#e2b64a';
+          c.fillStyle = (CROP_COL[farmer.crop] || '#e2b64a');
           if (farmer.crop === 'kuerbis') { c.beginPath(); c.ellipse(hx, hy - 4, 6, 5, 0, 0, TAU); c.fill(); }
           else { for (let k = -2; k <= 2; k++) { c.save(); c.translate(hx, hy); c.rotate(k * 0.15); c.fillRect(-0.8, -14, 1.6, 14); c.beginPath(); c.ellipse(0, -15, 2, 4, 0, 0, TAU); c.fill(); c.restore(); } c.fillStyle = '#c0392b'; c.fillRect(hx - 3, hy - 4, 6, 2); }
         }
@@ -266,7 +291,7 @@
       if (a === 'water') for (let k = 0; k < 14; k++) parts.push({ x: cx + (Math.random() - 0.5) * b.w * 0.6, y: b.y - 4, vx: (Math.random() - 0.5) * 20, vy: 60 + Math.random() * 60, r: 1.6, life: 0.5, col: '#4bb8ff' });
       if (a === 'sow') for (let k = 0; k < 10; k++) parts.push({ x: cx, y: cy - 10, vx: (Math.random() - 0.5) * 120, vy: -40 - Math.random() * 40, g: 300, r: 1.5, life: 0.6, col: '#e8d2a0' });
       if (a === 'tend') { for (let k = 0; k < 8; k++) parts.push({ x: cx + (Math.random() - 0.5) * b.w * 0.5, y: b.y + b.h * 0.8, vx: (Math.random() - 0.5) * 60, vy: -40 - Math.random() * 50, g: 260, r: 1.6, life: 0.5, col: '#6a4428' }); parts.push({ x: cx, y: b.y + 6, vx: 0, vy: -20, r: 0, life: 0.01, col: '#000' }); texts.push({ x: cx, y: b.y + 4, text: '+Wachstum', life: 0.9, col: '#b6ff9a' }); }
-      if (a === 'harvest') { for (let k = 0; k < 12; k++) parts.push({ x: cx, y: cy, vx: (Math.random() - 0.5) * 140, vy: -80 - Math.random() * 80, g: 300, r: 2, life: 0.8, col: crop === 'kuerbis' ? '#e8792a' : crop === 'mais' ? '#f2c14e' : crop === 'blume' ? '#ffd23f' : '#e2b64a' }); texts.push({ x: cx, y: cy - 10, text: '+1 ' + botTxt, life: 1.2, col: '#fff3b0' }); }
+      if (a === 'harvest') { for (let k = 0; k < 12; k++) parts.push({ x: cx, y: cy, vx: (Math.random() - 0.5) * 140, vy: -80 - Math.random() * 80, g: 300, r: 2, life: 0.8, col: (CROP_COL[crop] || '#e2b64a') }); texts.push({ x: cx, y: cy - 10, text: '+1 ' + botTxt, life: 1.2, col: '#fff3b0' }); }
     }
     function botAct(id, i, a, crop, name) {
       const b = bots[id]; if (!b) { fx(i, a, crop, name); return; }

@@ -4,7 +4,7 @@
   const J = window.JS;
   const $ = q => document.querySelector(q);
   const SAVE = 'jushoot-v2', SCORES = 'jushoot-scores';
-  const VERSION = '0.9.3'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
+  const VERSION = '0.9.4'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
   const G = 9.81e-3; // km/s²
 
   // ---------- Speichern ----------
@@ -965,7 +965,7 @@
   }
   // ---------- Farm-Welt: säen, gießen, ernten, verkaufen; Beete, Sorten und Bots kaufen ----------
   let farmR = null, animR = null, farmSig = '';
-  const CROP_IC = { weizen: '🌾', mais: '🌽', kuerbis: '🎃', blume: '🌻', gold: '✨', milch: '🥛', wolle: '🧶', trueffel: '🍄', ei: '🥚', kaese: '🧀', angora: '🧶', daunen: '🪶', alpaka: '🧣', honig: '🍯' };
+  const CROP_IC = { weizen: '🌾', kartoffel: '🥔', mais: '🌽', tomate: '🍅', kuerbis: '🎃', erdbeere: '🍓', blume: '🌻', traube: '🍇', gold: '✨', stern: '🌟', milch: '🥛', wolle: '🧶', trueffel: '🍄', ei: '🥚', kaese: '🧀', angora: '🧶', daunen: '🪶', alpaka: '🧣', honig: '🍯' };
   const PEN_IC = { feld: '🌾', kuh: '🐄', schaf: '🐑', schwein: '🐖', huhn: '🐔', ziege: '🐐', kaninchen: '🐇', ente: '🦆', alpaka: '🦙', biene: '🐝' }, FOOD_IC = { heu: '🌾', abfall: '🍎', koerner: '🌽', moehren: '🥕', zucker: '🌼' };
   const aFirst = an => (an.fem ? 'Erste ' : 'Erstes ') + an.one, aMore = an => 'Noch ' + (an.fem ? 'eine ' : 'ein ') + an.one;
   const farmSub = () => (s.farm && s.farm.sub) || 'feld';

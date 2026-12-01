@@ -334,11 +334,16 @@
   // ---------- Farm (zweite Welt): säen, gießen, ernten, Getreide verkaufen; später Beete, Sorten und Bots kaufen ----------
   // Preise in „Schüssen“ (goldUnit): so bleibt die Farm in jedem Zeitalter gleich lohnend. Gewinn je Beet und Sekunde steigt mit der Sorte.
   const CROPS = [
-    { id: 'weizen', name: 'Weizen',       time: 20,  seed: 0.1, sell: 0.6,  unlock: 0 },
-    { id: 'mais',   name: 'Mais',         time: 40,  seed: 0.3, sell: 1.5,  unlock: 15 },
-    { id: 'kuerbis', name: 'Kürbis',      time: 75,  seed: 0.8, sell: 3.6,  unlock: 60 },
-    { id: 'blume',  name: 'Sonnenblume',  time: 120, seed: 1.5, sell: 6.6,  unlock: 200 },
-    { id: 'gold',   name: 'Goldähre',     time: 200, seed: 3,   sell: 13,   unlock: 600 },
+    { id: 'weizen',    name: 'Weizen',       time: 20,  seed: 0.1,  sell: 0.6,  unlock: 0 },
+    { id: 'kartoffel', name: 'Kartoffel',    time: 30,  seed: 0.18, sell: 1.0,  unlock: 6 },
+    { id: 'mais',      name: 'Mais',         time: 40,  seed: 0.3,  sell: 1.5,  unlock: 15 },
+    { id: 'tomate',    name: 'Tomate',       time: 55,  seed: 0.5,  sell: 2.4,  unlock: 32 },
+    { id: 'kuerbis',   name: 'Kürbis',       time: 75,  seed: 0.8,  sell: 3.6,  unlock: 60 },
+    { id: 'erdbeere',  name: 'Erdbeere',     time: 95,  seed: 1.1,  sell: 4.8,  unlock: 110 },
+    { id: 'blume',     name: 'Sonnenblume',  time: 120, seed: 1.5,  sell: 6.6,  unlock: 200 },
+    { id: 'traube',    name: 'Weintraube',   time: 160, seed: 2.2,  sell: 9.6,  unlock: 350 },
+    { id: 'gold',      name: 'Goldähre',     time: 200, seed: 3,    sell: 13,   unlock: 600 },
+    { id: 'stern',     name: 'Sternfrucht',  time: 300, seed: 5,    sell: 22,   unlock: 1400 },
   ];
   const BOTS = [
     { id: 'saer',  name: 'Säe-Bot',     base: 25, desc: 'sät auf leeren Beeten (braucht Saatgut)' },
@@ -348,8 +353,9 @@
     { id: 'saat',  name: 'Saatgut-Bot', base: 20, desc: 'kauft das ausgewählte Saatgut nach' },
   ];
   // 20 Beete (Nico): Preise steigen stark, spätere Beete erst ab einem Zeitalter, das letzte erst in der Zukunft
-  const FARM_MAX = 20, FARM_START = 3, SEED_PACK = 5;
-  const plotAge = i => i < 6 ? 0 : Math.min(8, Math.ceil((i - 5) * 8 / 14));
+  // Runde 8 (Nico): 30 Beete. Das letzte gibt es erst im letzten Zeitalter.
+  const FARM_MAX = 30, FARM_START = 3, SEED_PACK = 5;
+  const plotAge = i => { const L = AGES.length - 1; return i < 6 ? 0 : Math.min(L, Math.ceil((i - 5) * L / (FARM_MAX - 6))); };
   function newFarm(s) { const f = { plots: Array.from({ length: FARM_START }, () => ({ st: 'empty', crop: null, t: 0 })), seeds: { weizen: 6 }, grain: {}, crops: { weizen: true }, sel: 'weizen', bots: {}, botT: {}, sold: 0 }; if (s) farmMeta(s, f, true); return f; }
   // Zeitwerkstatt-Farm-Upgrades auf eine Farm anwenden (nur aufstocken, nie wegnehmen)
   function farmMeta(s, f, fresh) {
@@ -363,7 +369,7 @@
   const fUnit = s => goldUnit(s);
   const seedCost = (s, id) => Math.max(1, Math.round(cropOf(id).seed * SEED_PACK * fUnit(s) * (1 - 0.1 * W(s, 'beutel'))));
   const sellPrice = (s, id) => cropOf(id).sell * fUnit(s) * (1 + P.wsDaumen * W(s, 'daumen'));
-  const plotCost = s => Math.round(4 * fUnit(s) * Math.pow(1.75, farmOf(s).plots.length - FARM_START));
+  const plotCost = s => { const n = farmOf(s).plots.length; return Math.round(4 * fUnit(s) * Math.pow(1.75, Math.min(n, 20) - FARM_START) * Math.pow(1.35, Math.max(0, n - 20))); };
   const cropCost = (s, id) => Math.round(cropOf(id).unlock * fUnit(s));
   const botCost = (s, id) => { const b = BOTS.find(x => x.id === id), lv = farmOf(s).bots[id] || 0; return Math.round(b.base * fUnit(s) * Math.pow(2.2, lv)); };
   // Dünger: Pflanzen wachsen schneller (+30 % Tempo je Stufe, max. 5)
