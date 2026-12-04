@@ -1922,6 +1922,12 @@
     }
     // Wetter über die ganze Szene (Regen, Nebel, Fallwind)
     function drawWeather(v, e) {
+      if (e.type === 'morph') { // Kugelzauber: lila Funken kreisen um die Mündung, kleines Symbol der neuen Kugel
+        const m = muzzle(v.gun, v.angle, v.cur), mx = v.x0 + m.x, my = v.groundY + m.y;
+        c.save(); for (let i = 0; i < 7; i++) { const an = v.time * 3 + i / 7 * TAU, r = 13 + Math.sin(v.time * 5 + i) * 3; star(mx + Math.cos(an) * r, my + Math.sin(an) * r * 0.7, 2.4, v.time * 4 + i, i % 2 ? '#d9a8ff' : '#fff'); }
+        c.font = '14px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.globalAlpha = 0.85 + 0.15 * Math.sin(v.time * 4); c.fillText(e.icon, mx, my - 24 - Math.sin(v.time * 3) * 2); c.restore();
+        return;
+      }
       if (e.type === 'rain') {
         c.strokeStyle = 'rgba(170,200,255,0.55)'; c.lineWidth = 1.2;
         for (let i = 0; i < 70; i++) { const x = ((i * 71.3 + v.time * 60) % (W + 40)) - 20, y = ((i * 37.7 + v.time * 420) % (v.groundY + 20)) - 20; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 4, y + 12); c.stroke(); }
@@ -2001,6 +2007,26 @@
           for (let i = 0; i < 8; i++) { const an = i / 8 * TAU + 0.3, r = 10 + p * 34; star(mx + Math.cos(an) * r, my + Math.sin(an) * r, 3.4 * (1 - p) + 1, p * 6, i % 2 ? '#fff' : '#ffd23f'); }
           c.restore(); }
       }
+    }
+    function drawAirBox(v, b, gy) {
+      const sw = Math.sin(v.time * 1.3 + b.ph), x = v.x0 + b.x * v.scale + sw * 3, y = gy - b.y * v.scale + Math.sin(v.time * 0.9 + b.ph) * 3, r = Math.max(10, Math.min(18, b.r * v.scale));
+      if (x > W + 30 || y < -60) return;
+      c.save(); c.translate(x, y); c.rotate(sw * 0.08);
+      // Fallschirm
+      const py = -r * 2.6, pw = r * 1.9;
+      const pg = c.createLinearGradient(-pw, py, pw, py); pg.addColorStop(0, '#e2473b'); pg.addColorStop(0.5, '#ff9d4d'); pg.addColorStop(1, '#e2473b');
+      c.fillStyle = pg; c.beginPath(); c.moveTo(-pw, py + 4); c.quadraticCurveTo(0, py - r * 1.6, pw, py + 4); for (let q = 4; q >= 0; q--) c.quadraticCurveTo(-pw + (q + 0.5) * pw / 2.5, py + 8, -pw + q * pw / 2.5, py + 4); c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.85)'; c.beginPath(); c.moveTo(-pw * 0.2, py + 4); c.quadraticCurveTo(0, py - r * 1.45, pw * 0.2, py + 4); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(60,40,20,0.6)'; c.lineWidth = 0.8; c.beginPath(); [-pw, -pw * 0.4, pw * 0.4, pw].forEach(xx => { c.moveTo(xx, py + 5); c.lineTo(xx * 0.3, -r * 0.8); }); c.stroke();
+      // Kiste mit Brettern, Eisenecken und Fragezeichen, Schein
+      const gl = c.createRadialGradient(0, 0, 2, 0, 0, r * 2); gl.addColorStop(0, `rgba(255,230,120,${0.35 + 0.15 * Math.sin(v.time * 4)})`); gl.addColorStop(1, 'rgba(255,230,120,0)'); c.fillStyle = gl; c.beginPath(); c.arc(0, 0, r * 2, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(40,25,10,0.6)'; rr(c, -r - 1, -r * 0.8 - 1, 2 * r + 2, 1.6 * r + 2, 3); c.fill();
+      c.fillStyle = '#b07a3e'; rr(c, -r, -r * 0.8, 2 * r, 1.6 * r, 2.5); c.fill();
+      c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 1; for (let q = -1; q <= 1; q += 2) { c.beginPath(); c.moveTo(-r, q * r * 0.27); c.lineTo(r, q * r * 0.27); c.stroke(); }
+      c.strokeStyle = '#8a5a2b'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-r + 2, -r * 0.8 + 2); c.lineTo(r - 2, r * 0.8 - 2); c.stroke();
+      c.fillStyle = '#6d7078'; [[-r, -r * 0.8], [r - 4, -r * 0.8], [-r, r * 0.8 - 4], [r - 4, r * 0.8 - 4]].forEach(([xx, yy]) => c.fillRect(xx, yy, 4, 4));
+      c.fillStyle = '#ffe07a'; c.strokeStyle = '#5a3a1f'; c.lineWidth = 2.5; c.font = `800 ${Math.round(r * 1.2)}px Fredoka, system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeText('?', 0, 1); c.fillText('?', 0, 1);
+      c.restore();
     }
     // Kurzer Effekt beim Auslösen im grünen Bereich: Ringe, Strahlen, aufblitzende Leiste
     function drawGoodFx(v) {
@@ -2338,6 +2364,12 @@
       drawWreckage(v);
       (v.events || []).forEach(e => drawEvent(v, e));
       drawChallenge(v);
+      // Luftboxen am Fallschirm (Runde 9)
+      (v.boxes || []).forEach(b => { if (!b.got) drawAirBox(v, b, gy); });
+      if (v.boxFx) { const f = v.boxFx, x = v.x0 + f.x * v.scale, y = gy - f.y * v.scale, k = f.t / 1.2; // Kiste platzt: Bretter fliegen, Lichtstrahl
+        c.save(); c.globalAlpha = 1 - k; c.fillStyle = 'rgba(255,240,170,0.5)'; c.beginPath(); c.arc(x, y, 10 + k * 40, 0, TAU); c.fill();
+        for (let i = 0; i < 6; i++) { const an = i / 6 * TAU + 0.4, d = k * 60; c.save(); c.translate(x + Math.cos(an) * d, y + Math.sin(an) * d + k * k * 40); c.rotate(k * 8 + i); c.fillStyle = '#b07a3e'; c.fillRect(-6, -2, 12, 4); c.restore(); }
+        c.restore(); }
       // Sterne
       v.stars.forEach(s => {
         if (s.got) return;

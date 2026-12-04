@@ -4,7 +4,7 @@
   const J = window.JS;
   const $ = q => document.querySelector(q);
   const SAVE = 'jushoot-v2', SCORES = 'jushoot-scores';
-  const VERSION = '0.9.9'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
+  const VERSION = '0.9.10'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
   const G = 9.81e-3; // km/s²
 
   // ---------- Speichern ----------
@@ -121,6 +121,7 @@
     const blk = J.nextBlocking(s);
     if (blk && blk.at < st.range * 2.2) { xMax = Math.max(xMax, blk.end * 1.12); yMax = Math.max(yMax, blk.top * 1.4); }
     view.stars.forEach(t => { xMax = Math.max(xMax, t.x * 1.08); yMax = Math.max(yMax, t.y * 1.15); });
+    view.boxes.forEach(t => { if (!t.got) { xMax = Math.max(xMax, t.x * 1.08); yMax = Math.max(yMax, t.y * 1.3); } });
     for (const e of view.events) {
     if (e && e.type === 'bird' && !e.got) { xMax = Math.max(xMax, e.cx * 1.15); yMax = Math.max(yMax, e.cy * 1.35); }
     if (e && e.type === 'bonusAir') { xMax = Math.max(xMax, e.x * 1.1); yMax = Math.max(yMax, e.y * 1.3); }
@@ -153,6 +154,7 @@
 
   function spawnStars() {
     view.stars = [];
+    spawnBox();
     if (chal) return;
     const st = J.stats(s), lim = st.range * 1.05;
     const n = st.stars * (evOf('stars') ? 2 : 1);
@@ -160,6 +162,28 @@
       const x = lim * (0.2 + 0.75 * Math.random());
       view.stars.push({ x, y: st.range * (0.03 + 0.3 * Math.random()) * Math.min(1, x / (st.range * 0.5)), got: false });
     }
+  }
+
+  // ---------- Luftboxen (Runde 9, Nico): schweben am Fallschirm, treffen = Zufallsgegenstand ----------
+  view.boxes = [];
+  function spawnBox() {
+    if (chal) { view.boxes = []; return; }
+    view.boxes = view.boxes.filter(b => !b.got && --b.left > 0);
+    if (view.boxes.length || s.shots < 2 || Math.random() > 0.22) return;
+    const st = J.stats(s), lim = st.range, blk = J.nextBlocking(s), cap = blk ? blk.at * 0.95 : lim;
+    const x = Math.min(cap, lim * (0.3 + 0.55 * Math.random())), y = lim * (0.07 + 0.2 * Math.random()) * Math.min(1, x / (lim * 0.5));
+    view.boxes.push({ x, y, r: lim * 0.03, left: 6, ph: Math.random() * 6, got: false });
+  }
+  function boxReward(bx) {
+    const [sx, sy] = toScreen(bx.x, bx.y), R0 = Math.random(); let txt;
+    if (R0 < 0.35) { const g = Math.round(12 * J.shotGold(s, Math.max(shot.predD, 0.05))); shot.bonus += g; txt = '💰 ' + J.fmtNum(g) + ' Gold'; }
+    else if (R0 < 0.6) { const l = J.AMMO.filter(a => a.price), a = l[Math.floor(Math.random() * l.length)]; s.ammo[a.id] = (s.ammo[a.id] || 0) + 3; txt = a.icon + ' 3× ' + a.name; renderAmmoBar(); }
+    else if (R0 < 0.8) { const o = J.rollShrine(), d = J.SHRINE.find(x => x.k === o.k); s.shrines.push(o); txt = '⛩️ ' + d.name + ' (' + J.shrineText(o) + ')'; computePreview(); }
+    else { const need = {}; J.upgList(s).forEach(u => { if (!u.bought && u.cost) for (const k in u.cost.mats) need[k] = Math.max(need[k] || 0, u.cost.mats[k]); });
+      const ks = Object.keys(need); if (!ks.length) { const g = Math.round(12 * J.shotGold(s, Math.max(shot.predD, 0.05))); shot.bonus += g; txt = '💰 ' + J.fmtNum(g) + ' Gold'; }
+      else { txt = ks.map(k => { const n = Math.max(1, Math.ceil(need[k] * 0.5)); s.mats[k] = (s.mats[k] || 0) + n; return '+' + J.fmtNum(n) + ' ' + J.MATS.find(m => m.id === k).name; }).join(', '); } }
+    floatText(sx, sy - 24, '📦 ' + txt, '#ffe9a8', 16); burst(sx, sy, '#c98a3e', 16); burst(sx, sy, '#ffd23f', 14); sfx('perfect');
+    toast('📦 Luftbox geknackt: <b>' + esc(txt) + '</b>');
   }
 
   // ---------- Ereignisse (halten mehrere Schüsse an) ----------
@@ -187,7 +211,10 @@
     { type: 'trampolin',   w: 2, good: true,  icon: '🤸', name: 'Trampolin',    desc: 'darauf landen = großer Sprung nach vorn' },
     { type: 'regenbogen',  w: 2, good: true,  icon: '🌈', name: 'Regenbogen',   desc: 'durch den Bogen fliegen = doppeltes Gold' },
     { type: 'ufo',         w: 2, good: true,  icon: '🛸', name: 'UFO',          desc: 'Traktorstrahl trägt die Kugel ein Stück mit' },
+    // Runde 9 (Nico): Ereignisse, die deine Kugel verändern (die normale Kugel wird z. B. zur Hüpfkugel)
+    { type: 'morph',       w: 5, good: true,  icon: '🔮', name: 'Kugelzauber',  desc: 'deine normale Kugel verwandelt sich' },
   ];
+  const MORPHS = ['huepf', 'spreng', 'bohrer', 'gold', 'feder', 'blitz', 'rakete', 'magnet', 'klee'];
   let eventCool = 0;
   // Mehrere Ereignisse gleichzeitig (Nico): bis zu 2, nie zweimal dieselbe Art
   const EV_MAX = 2;
@@ -209,6 +236,11 @@
     }
     const st = J.stats(s), lim = st.range;
     const shots = 3 + Math.floor(Math.random() * 3);
+    // Runde 9 (Nico): Boden-Ereignisse wie der Maulwurf liegen nah an deinem Rekord (etwas davor oder knapp dahinter),
+    // aber nie hinter dem nächsten Sperr-Hindernis
+    const nearRec = (lo, hi) => { const rec = s.runRec || 0, blk = J.nextBlocking(s), cap = Math.min(lim * 1.05, blk ? blk.at * 0.95 : lim * 1.05);
+      if (rec < lim * 0.25) return lim * (lo + (hi - lo) * Math.random());
+      return Math.max(lim * 0.2, Math.min(cap, rec * (0.84 + 0.22 * Math.random()))); };
     const e = { type: ev.type, icon: ev.icon, name: ev.name, desc: ev.desc, good: ev.good, left: shots, total: shots };
     if (ev.type === 'wind') {
       const k = (0.06 + Math.random() * 0.14) * (Math.random() < 0.5 ? -1 : 1);
@@ -217,11 +249,11 @@
     } else if (ev.type === 'storm') {
       e.clouds = Array.from({ length: 1 + Math.floor(Math.random() * 2) }, () => { const x = lim * (0.3 + 0.5 * Math.random()); return { x, y: lim * (0.12 + 0.18 * Math.random()), r: lim * 0.07, hit: false }; });
     } else if (ev.type === 'bonusGround') {
-      e.at = lim * (0.35 + 0.6 * Math.random()); e.w = e.at * 0.035;
+      e.at = nearRec(0.35, 0.95); e.w = e.at * 0.035;
     } else if (ev.type === 'mole') {
-      e.at = lim * (0.4 + 0.45 * Math.random()); e.w = lim * 0.045; e.pop = 0;
+      e.at = nearRec(0.4, 0.85); e.w = lim * 0.045; e.pop = 0;
     } else if (ev.type === 'plant') {
-      e.at = lim * (0.5 + 0.38 * Math.random()); e.h = lim * 0.07; e.r = lim * 0.035; e.snap = 0;
+      e.at = nearRec(0.5, 0.88); e.h = lim * 0.07; e.r = lim * 0.035; e.snap = 0;
     } else if (ev.type === 'bonusAir') {
       e.x = lim * (0.3 + 0.6 * Math.random()); e.y = st.range * (0.06 + 0.22 * Math.random()); e.r = e.x * 0.035;
     } else if (ev.type === 'bird') { // Vogel als seltenes Ereignis (Nico): kreist schon vor dem Schuss sichtbar an fester Stelle
@@ -234,13 +266,16 @@
     } else if (ev.type === 'tornado') {
       e.at = lim * (0.3 + 0.4 * Math.random()); e.w = lim * 0.035; e.h = lim * 0.38;
     } else if (ev.type === 'trampolin') {
-      e.at = lim * (0.35 + 0.4 * Math.random()); e.w = lim * 0.04; e.boing = 0;
+      e.at = nearRec(0.35, 0.75); e.w = lim * 0.04; e.boing = 0;
     } else if (ev.type === 'regenbogen') {
       e.cx = lim * (0.3 + 0.35 * Math.random()); e.R = lim * (0.12 + 0.06 * Math.random()); e.band = e.R * 0.2;
     } else if (ev.type === 'ufo') { // Abwurfpunkt nie hinter dem nächsten Sperr-Hindernis
       const blk = J.nextBlocking(s), cap = blk ? blk.at * 0.92 : lim * 1.5;
       e.x = Math.min(lim * (0.25 + 0.3 * Math.random()), cap * 0.5); e.y = lim * (0.16 + 0.1 * Math.random()); e.w = lim * 0.035; e.curX = e.x;
       e.dx = Math.max(e.x + lim * 0.05, Math.min(e.x + lim * 0.35, cap));
+    } else if (ev.type === 'morph') {
+      const id = MORPHS[Math.floor(Math.random() * MORPHS.length)], a = J.AMMO.find(x => x.id === id);
+      e.ammo = id; e.icon = a.icon; e.name = 'Kugelzauber: ' + a.name; e.desc = 'normale Kugel wird zur ' + a.name;
     } else if (ev.type === 'comet') {
       e.x0 = lim * 1.05; e.y0 = lim * 0.36; e.vx = -lim * 0.13; e.vy = -lim * 0.04; e.per = 6; e.r = lim * 0.03;
     }
@@ -338,7 +373,9 @@
     view.bar = null;
     sfx(qq.crit ? 'perfect' : 'fire');
     if (qq.crit) s.st.perfect++;
-    const ammo = J.takeAmmo(s);
+    let ammo = J.takeAmmo(s);
+    const mo = !chal && ammo === 'kugel' && evOf('morph');
+    if (mo) { ammo = mo.ammo; const ma = J.AMMO.find(x => x.id === ammo); floatText(view.x0 + 70, view.groundY - 60, '🔮 ' + ma.icon + ' ' + ma.name + '!', '#d9a8ff', 16); }
     if (ammo === 'klee' && !qq.crit) { qq.crit = true; qq.grade = '🍀 Glückstreffer! Kritisch'; }
     const a = rad(s.angle), v0 = vel(s.power, qq.q) * (ammo === 'pfeil' || ammo === 'riesen' ? Math.sqrt(0.85) : ammo === 'feder' ? Math.sqrt(1.4) : 1);
     const Rq = v0 * v0 / G;
@@ -500,6 +537,7 @@
       if (chal && chal.tower && shot.blocked == null) checkChalTower(b);
       // Sterne (Magnetkugel zieht sie an)
       if (shot.ammo === 'magnet') { const R = 130 * (1 + 0.3 * J.W(s, 'magnetfeld')); view.stars.forEach(t => { if (t.got) return; const d = dist2px(t.x, t.y, b.x, b.y); if (d < R) { const k = Math.min(1, 0.05 + 0.25 * (1 - d / R)); t.x += (b.x - t.x) * k; t.y += (b.y - t.y) * k; t.pull = 1; } }); }
+      view.boxes.forEach(bx => { if (bx.got || dist2px(bx.x, bx.y, b.x, b.y) > Math.max(16, bx.r * view.scale)) return; bx.got = true; view.boxFx = { x: bx.x, y: bx.y, t: 0 }; boxReward(bx); });
       view.stars.forEach(t => {
         if (t.got || dist2px(t.x, t.y, b.x, b.y) > 20) return;
         t.got = true; const g = Math.max(1, Math.round(J.shotGold(s, Math.max(shot.predD, 0.05)) * 0.25 * (evOf('night') ? 3 : 1) * (1 + J.shrineSum(s).star)));
@@ -791,6 +829,7 @@
     if (phase !== 'flight' && phase !== 'land') view.flyers = birdFlyers();
     view.events.forEach(e => { if (e.pop) e.pop = Math.max(0, e.pop - dt * 1.2); if (e.snap) e.snap = Math.max(0, e.snap - dt * 0.8); if (e.flash) e.flash = Math.max(0, e.flash - dt * 1.5); if (e.spin) e.spin = Math.max(0, e.spin - dt); });
     if (view.muzzleFx) { view.muzzleFx.t += dt; if (view.muzzleFx.t > 0.5) view.muzzleFx = null; }
+    if (view.boxFx) { view.boxFx.t += dt; if (view.boxFx.t > 1.2) view.boxFx = null; }
     if (view.upFx) { view.upFx.t += rdt; if (view.upFx.t > 1.5) view.upFx = null; }
     if (view.ammoFx) { view.ammoFx.t += rdt; if (view.ammoFx.t > 1.3) view.ammoFx = null; }
     if (view.goodFx) { view.goodFx.t += rdt; if (view.goodFx.t > 0.8) view.goodFx = null; }
