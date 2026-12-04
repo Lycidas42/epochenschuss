@@ -102,6 +102,18 @@ input[type=range] { width: 100%; accent-color: var(--accent); height: 22px; marg
 @keyframes spark { 0% { transform: translate(-50%,-50%) scale(.2) rotate(0); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.1) rotate(160deg); opacity: 0; } }
 .card.upg { position: relative; }
 .flyicon { position: fixed; z-index: 61; pointer-events: none; font-size: 30px; transform: translate(-50%,-50%); transition: transform .65s cubic-bezier(.3,.1,.4,1), opacity .65s; margin: -18px 0 0 -18px; }
+.mg-cv { width: 100%; max-width: 360px; display: block; margin: 0 auto; border-radius: 12px; aspect-ratio: 360 / 440; }
+.tut-ic { font-size: 44px; text-align: center; line-height: 1; margin-bottom: 4px; }
+.tut h2 { text-align: center; }
+.tut .muted.small { text-align: center; }
+.tut-body { font-size: 14px; line-height: 1.45; margin-top: 8px; }
+.tut-body ul, .tut-body ol { padding-left: 20px; margin: 6px 0; }
+.tut-body li { margin: 4px 0; }
+.tut-tip { background: rgba(255,210,63,.12); border: 1px solid rgba(255,210,63,.35); border-radius: 10px; padding: 6px 10px; }
+.tut-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 10px 0 8px; }
+.tut-dots button { width: 30px; height: 30px; border-radius: 9px; background: rgba(255,255,255,.07); font-size: 15px; opacity: .55; }
+.tut-dots button.on { opacity: 1; background: rgba(255,210,63,.25); outline: 2px solid #ffd23f; }
+.tut-nav { display: flex; gap: 8px; } .tut-nav .btn { flex: 1; }
 .firecol { display: flex; flex-direction: column; gap: 5px; }
 .botbtn { height: 26px; border-radius: 9px; font-size: 13px; font-weight: 600; background: #3a2b1c; color: #d8c7ab; border: 1px solid var(--line); }
 .botbtn.on { background: linear-gradient(#4fb6f0, #2a7fc0); color: #fff; border-color: #2a7fc0; }
@@ -332,6 +344,8 @@ input[type=range] { width: 100%; accent-color: var(--accent); height: 22px; marg
 <script src="farm-render.js"></script>
 <script src="bot-draw.js"></script>
 <script src="animal-render.js"></script>
+<script src="minigames.js"></script>
+<script src="tutorial.js"></script>
 <script src="game.js"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

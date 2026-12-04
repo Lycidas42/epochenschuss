@@ -4,7 +4,7 @@
   const J = window.JS;
   const $ = q => document.querySelector(q);
   const SAVE = 'jushoot-v2', SCORES = 'jushoot-scores';
-  const VERSION = '0.9.10'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
+  const VERSION = '0.9.11'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
   const G = 9.81e-3; // km/s²
 
   // ---------- Speichern ----------
@@ -1219,6 +1219,7 @@
     $('#cannonView').hidden = !onCanvas(); $('#resView').hidden = v !== 'res'; $('#farmView').hidden = v !== 'farm';
     if (onCanvas()) layout();
     if (v === 'train') startTraining();
+    setTimeout(() => tutFirst({ res: 'res', farm: 'farm', train: 'chal' }[v]), 250);
     if (v === 'res') { if (resAge !== s.age || !tiles.length) buildResGrid(); tiles.forEach(t => t.resize()); updateResGrid(true); }
     if (v === 'farm') openFarm();
   }
@@ -1239,7 +1240,15 @@
   $('#mats').addEventListener('click', e => { const p = e.target.closest('[data-mat]'); if (!p) return; setStageView('res'); const t = document.querySelector(`.rtile[data-i="${p.dataset.mat}"]`); if (t) t.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
 
   function renderChal() {
-    let h = '<div class="muted" style="margin-bottom:8px">Challenges kannst du jederzeit spielen. Jede bringt einen dauerhaften Bonus und ist danach abgeschlossen.</div>';
+    let h = '';
+    if (window.ESMini) { // Minispiele (Runde 9)
+      h += '<h4 class="sub" style="margin-top:2px">🎮 Minispiele</h4><div class="muted small" style="margin:-2px 2px 8px">Kurze Spiele zwischendurch. Geschafft gibt es Gold und dauerhaft +1 % Schaden, Reichweite oder Gold (zufällig). Danach kurz Pause.</div>';
+      ESMini.GAMES.forEach(g => { const cd = mgCool(g.id);
+        h += `<div class="card upg"><div class="ammo-ic">${g.icon}</div><div class="info"><div class="name">${esc(g.name)}</div><div class="muted">${esc(g.desc)}</div></div>
+          <button class="btn" data-mg="${g.id}" ${cd ? 'disabled' : ''}>${cd ? '⏳ ' + Math.ceil(cd / 60) + ' min' : 'Spielen'}</button></div>`; });
+      h += '<h4 class="sub">🏆 Challenges</h4>';
+    }
+    h += '<div class="muted" style="margin-bottom:8px">Challenges kannst du jederzeit spielen. Jede bringt einen dauerhaften Bonus und ist danach abgeschlossen.</div>';
     J.CHALLENGES.forEach(c => {
       const done = !!s.ch[c.id], open = s.age >= c.minAge;
       h += `<div class="card upg ${done ? 'done-soft' : ''}"><div class="info"><div class="name">${done ? '✅ ' : ''}${esc(c.name)}</div>
@@ -1333,6 +1342,7 @@
     let nsig = tab + '|' + phase + (chal ? 'c' : '');
     if (tab === 'cannon') nsig += J.upgList(s).map(u => J.canAfford(s, u.cost) ? 1 : 0).join('') + J.canAgeUp(s) + Object.values(s.mats).join(',');
     if (tab === 'shop') nsig += J.AMMO.map(a => s.gold >= J.ammoCost(s, a.id) ? 1 : 0).join('') + J.shrineOffers(s).map(o => s.gold >= J.shrineCost(s, o) ? 1 : 0).join('') + s.shrines.length + '|' + (s.gold >= J.gbotCost(s) ? 1 : 0) + J.gbotLv(s);
+    if (tab === 'chal' && window.ESMini) nsig += ESMini.GAMES.map(g => Math.ceil(mgCool(g.id) / 60)).join(',');
     if (tab === 'jump') nsig += s.meta.sp + '|' + J.jumpPreview(s).n + '|' + Math.round(s.runRec * 100);
     if (nsig !== sig && !(tab === 'jump' && document.querySelector('.btn.jump.hold'))) {
       sig = nsig;
@@ -1346,6 +1356,36 @@
   function toast(t) { const el = $('#toast'); el.innerHTML = t; el.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('show'), 3200); }
   function modal(html) { $('#modalCard').innerHTML = html; $('#modal').hidden = false; }
   function closeModal() { $('#modal').hidden = true; }
+  // ---------- Anleitung (Runde 9): Seiten blättern; beim ersten Start die Grundlagen, beim ersten Besuch eines Bereichs dessen Seite ----------
+  const tutSeen = () => store('jushoot-tut') || {};
+  function tutMark(id) { const o = tutSeen(); o[id] = 1; store('jushoot-tut', o); }
+  function showTut(i, only) {
+    if (!window.ESTut) return; const P = ESTut.pages, n = only ? 1 : P.length; i = Math.max(0, Math.min(P.length - 1, i)); const p = P[i]; tutMark(p.id);
+    const dots = only ? '' : `<div class="tut-dots">${P.map((q, k) => `<button class="${k === i ? 'on' : ''}" data-tut="${k}" aria-label="${esc(q.title)}">${q.icon}</button>`).join('')}</div>`;
+    modal(`<div class="tut"><div class="tut-ic">${p.icon}</div><h2>${esc(p.title)}</h2>${only ? '' : `<div class="muted small">Seite ${i + 1} von ${n}</div>`}<div class="tut-body">${p.body}</div>${dots}
+      <div class="row tut-nav">${only ? `<button class="btn sec" data-tut="${i}" data-full>📖 Ganze Anleitung</button><button class="btn" data-close>Verstanden</button>`
+        : `${i > 0 ? `<button class="btn sec" data-tut="${i - 1}">← Zurück</button>` : `<button class="btn sec" data-close>Überspringen</button>`}${i < n - 1 ? `<button class="btn" data-tut="${i + 1}">Weiter →</button>` : '<button class="btn" data-close>Los geht’s!</button>'}`}</div></div>`);
+  }
+  // Erster Besuch eines Bereichs: kurz die passende Seite zeigen (nicht mitten im Schuss oder in einer Show)
+  function tutFirst(id) { if (!window.ESTut || tutSeen()[id] || !$('#modal').hidden || !(phase === 'idle' || phase === 'flight' || phase === 'land')) return; showTut(ESTut.find(id), true); }
+  // ---------- Minispiele (Runde 9): Erfolg = Gold + dauerhaft +1 % (wie Training), dann 3 Minuten Pause je Spiel ----------
+  const MG_COOL = 180;
+  const mgCool = id => { const t = ((s.meta.mg || {})[id] || 0) + MG_COOL * 1000 - Date.now(); return t > 0 ? t / 1000 : 0; };
+  function startMini(id) {
+    const g = ESMini.GAMES.find(x => x.id === id); if (!g || mgCool(id)) return;
+    modal(`<h2>${g.icon} ${esc(g.name)}</h2><div class="muted small" style="margin-bottom:8px">${esc(g.desc)}</div><div id="mgHost"></div><button class="btn sec" data-close style="width:100%;margin-top:8px">Abbrechen</button>`);
+    ESMini.play(id, $('#mgHost'), (win, txt) => {
+      if ($('#modal').hidden) return;
+      s.meta.mg = s.meta.mg || {}; s.meta.mg[id] = Date.now();
+      let h;
+      if (win) { const k = J.trainReward(s), name = { dmg: 'Schaden', range: 'Reichweite', gold: 'Gold' }[k], gold = Math.round(J.goldUnit(s) * 8); s.gold += gold; sfx('perfect'); computePreview();
+        h = `<h2>🎉 Geschafft!</h2><p>${esc(txt)}</p><p><b>+${J.fmtNum(gold)} Gold</b> und dauerhaft <b>+1 % ${name}</b>.</p>`; }
+      else { const gold = Math.round(J.goldUnit(s) * 1.5); s.gold += gold; sfx('bad');
+        h = `<h2>Knapp daneben</h2><p>${esc(txt)}</p><p>Trostpreis: <b>+${J.fmtNum(gold)} Gold</b>. In ${MG_COOL / 60} Minuten kannst du es nochmal versuchen.</p>`; }
+      save(); sig = ''; renderAll();
+      modal(h + '<button class="btn" data-close style="width:100%">Weiter</button>');
+    });
+  }
 
   // Aufstieg als kleine Show: Kanone verwandelt sich, Lichtstrahlen, Feuerwerk, großer Titel – danach die Info
   function doAgeUp() {
@@ -1449,6 +1489,8 @@
       <div class="dev-toggles">
         ${[['hitbox', 'Trefferzonen anzeigen'], ['fullPreview', 'Ganze Flugbahn zeigen'], ['autoPerfect', 'Immer perfekt auslösen'], ['slowmo', 'Zeitlupe'], ['noEvents', 'Keine Ereignisse'], ['info', 'Debug-Infos']].map(([k, t]) => `<label><input type="checkbox" data-dev="${k}" ${dev[k] ? 'checked' : ''}> ${t}</label>`).join('')}
       </div>` : ''}
+      <h3 style="margin:14px 0 4px">Hilfe</h3>
+      <div class="row"><button class="btn sec" data-menu="tut">📖 Anleitung</button></div>
       <h3 style="margin:14px 0 4px">Spielstand</h3>
       <div class="row"><button class="btn sec" data-menu="newplayer">Neuer Spieler</button><button class="btn sec" data-menu="reset" style="background:#8f2f25">Neu beginnen</button></div>
       <p class="muted" style="margin-top:14px">Epochenschuss · Version ${VERSION}${DEV ? ' · Entwickler-Version' : ''} · Spielstand liegt nur auf diesem Gerät.</p>
@@ -1507,6 +1549,7 @@
 
   document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
     tab = b.dataset.tab;
+    setTimeout(() => tutFirst({ shop: 'shop', chal: 'chal', jump: 'jump' }[tab]), 250);
     document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.id === 'tab-' + tab));
     sig = ''; renderAll();
@@ -1520,6 +1563,7 @@
       if (u) { buyFx(bt, 'up'); s.st.ups++; sfx('buy'); toast('Gekauft: <b>' + esc(u.name) + '</b>'); computePreview(); save(); sig = ''; renderAll(); }
     } else if (bt.hasAttribute('data-ageup')) doAgeUp();
     else if (bt.dataset.chal) startChallenge(bt.dataset.chal);
+    else if (bt.dataset.mg) startMini(bt.dataset.mg);
     else if (bt.dataset.ammo) { if (J.buyAmmo(s, bt.dataset.ammo)) { const a = J.AMMO.find(x => x.id === bt.dataset.ammo); buyFx(bt, 'ammo', a); s.ammoSel = a.id; sfx('buy'); toast(a.icon + ' ' + J.AMMO_PACK + '× ' + esc(a.name) + ' gekauft und geladen'); save(); sig = ''; renderAll(); } }
     else if (bt.dataset.shrine) { const o = J.buyShrine(s, +bt.dataset.shrine); if (o) { buyFx(bt, 'star'); sfx('up'); toast('⛩️ Schrein aufgestellt: <b>' + esc(J.shrineText(o)) + '</b>'); computePreview(); save(); sig = ''; renderAll(); } }
     else if (bt.hasAttribute('data-gbot')) { if (J.buyGBot(s)) { buyFx(bt, 'up'); sfx('up'); toast('🤖 Schuss-Bot ' + (s.gbot.lv > 1 ? 'Stufe ' + s.gbot.lv + ': schießt jetzt alle ' + fmtSec(J.gbotWait(s)) : 'gekauft! Ein-/Ausschalten mit 🤖 im Spielfeld')); save(); sig = ''; renderAll(); updateBotBtn(); } }
@@ -1562,9 +1606,11 @@
     const sk = e.target.closest('[data-skin]'); if (sk) { pickSkin(+sk.dataset.skin); return; }
     const ch = e.target.closest('[data-chal]'); if (ch) { closeModal(); startChallenge(ch.dataset.chal); return; }
     const tdo = e.target.closest('[data-dotrade]'); if (tdo && !tdo.disabled) { const [i, j] = tdo.dataset.dotrade.split(':').map(Number); const n = J.trade(s, i, j); closeModal(); if (n) { sfx('buy'); toast('Getauscht: ' + ic(j) + ' +' + J.fmtNum(n) + ' ' + esc(J.MATS[j].name)); save(); sig = ''; renderAll(); updateResGrid(true); } return; }
+    const tu = e.target.closest('[data-tut]'); if (tu) { showTut(+tu.dataset.tut, false); return; }
     const m = e.target.closest('[data-menu]'); if (!m) return;
     const k = m.dataset.menu;
-    if (!DEV && !['sound', 'newplayer', 'reset'].includes(k)) return;
+    if (k === 'tut') { showTut(0); return; }
+    if (!DEV && !['sound', 'newplayer', 'reset', 'tut'].includes(k)) return;
     const cost = J.upgCost(s.age, 3, J.P.steps - 1);
     if (k === 'gold10') { s.gold = Math.max(s.gold * 10, cost.gold * 5); toast('Gold: ' + J.fmtNum(s.gold)); }
     if (k === 'mats') { J.MATS.forEach(mt => { s.mats[mt.id] += Math.max(100, cost.mats[mt.id] || 0); }); toast('Teile aufgefüllt'); }
@@ -1620,7 +1666,8 @@
   layout(); setAngle(s.angle || 45); setPower(s.power || 100); syncObstacles(); spawnEvent(); spawnStars();
   view.scale = autoScale(); computePreview(); updateFire(); renderAll();
   if (away && away.dt > 30) offlineToast(away);
-  if (s.shots === 0) toast('Tippe <b>Laden</b>, dann im <b style="color:#5ee07a">grünen Bereich</b> auslösen. Triff jedes Teil der Hindernisse.');
+  const tutNow = s.shots === 0 && window.ESTut && !tutSeen().ziel; if (tutNow) showTut(0);
+  if (s.shots === 0 && !tutNow) toast('Tippe <b>Laden</b>, dann im <b style="color:#5ee07a">grünen Bereich</b> auslösen. Triff jedes Teil der Hindernisse.');
   // Nur in der Entwickler-Version: Zugriff für automatische Tests in der Konsole
   if (DEV) window.ES = { R, spawnEvent, get s() { return s; }, view, J, startChallenge, setStageView, onFire, release, startRift, trainDone: () => trainDone(), setAngle, setPower, jumpToAge, doJump, startWinShow, renderAll, get phase() { return phase; } };
   requestAnimationFrame(frame);
