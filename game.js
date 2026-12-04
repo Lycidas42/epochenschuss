@@ -4,7 +4,7 @@
   const J = window.JS;
   const $ = q => document.querySelector(q);
   const SAVE = 'jushoot-v2', SCORES = 'jushoot-scores';
-  const VERSION = '0.9.11'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
+  const VERSION = '0.9.12'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
   const G = 9.81e-3; // km/s²
 
   // ---------- Speichern ----------
@@ -1012,9 +1012,9 @@
     else say('landed', () => { view.shake = 0.4; burst(r0.rx, gy - 4, '#c9a46a', 18); sfx('hit'); });
     if (t > JT.door) say('door', () => sfx('click'));
     if (t > JT.climb) say('in', () => { sfx('click'); floatText(r0.rx, gy - 150, 'Einsteigen!', '#7ff6ff', 16); });
-    [3, 2, 1].forEach((n, k) => { if (t > JT.climb + 0.15 + k * 0.33) say('c' + n, () => { floatText(r0.rx + 40, gy - 120, String(n), '#ffffff', 30); sfx('tap'); }); });
+    [3, 2, 1].forEach((n, k) => { if (t > JT.climb + 0.15 + k * 0.33) say('c' + n, () => { sfx('tap'); }); }); // großer Countdown zeichnet render.js
     if (t > JT.count) {
-      say('go', () => { floatText(r0.rx + 40, gy - 130, 'START!', '#ffd23f', 30); sfx('up'); view.shake = 0.8; for (let k = 0; k < 16; k++) view.parts.push({ x: r0.rx + (Math.random() - 0.5) * 50, y: gy - 6, vx: (Math.random() - 0.5) * 160, vy: -10 - Math.random() * 40, r: 8 + Math.random() * 10, life: 1.6, col: 'rgba(225,225,225,0.6)', dust: true }); });
+      say('go', () => { sfx('up'); view.shake = 0.8; for (let k = 0; k < 16; k++) view.parts.push({ x: r0.rx + (Math.random() - 0.5) * 50, y: gy - 6, vx: (Math.random() - 0.5) * 160, vy: -10 - Math.random() * 40, r: 8 + Math.random() * 10, life: 1.6, col: 'rgba(225,225,225,0.6)', dust: true }); });
       const p = R.rocketPos(view, r0);
       if (p.s > 0.08 && Math.random() < 0.95) view.parts.push({ x: p.x + (Math.random() - 0.5) * 6 * p.s, y: p.y + 30 * p.s, vx: (Math.random() - 0.5) * 30, vy: 20, r: (3 + Math.random() * 4) * Math.max(0.3, p.s), life: 0.9, col: Math.random() < 0.35 ? '#ffb347' : 'rgba(230,230,230,0.55)', dust: true });
     }

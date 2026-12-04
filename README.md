@@ -131,6 +131,21 @@ Das Grundspiel ist bewusst härter, damit der Zeitsprung der Kern ist. Stand Run
 - `node tools/sim-rebirth.js`: ca. **4,8 Stunden und 3 Zeitsprünge** bis 1.000 km.
 - Alle Werte in `core.js` (`P`), auch die Zeitwerkstatt-Effekte (`wsAder`, `wsLauf` …).
 
+## Runde 9 (v0.9.8–0.9.12, Nico)
+
+- **Tierhof:** Tierprodukte bringen 5× so viel Gold (`P.animalGold`).
+- **Schreine** stehen ein paar Meter hinter dem Schützen, ganz sichtbar; die Kanone rückt dafür nach rechts (bis 4 Arten eine Reihe, sonst zwei versetzte Reihen).
+- **🤖 Schuss-Bot** (Shop, gilt für den Lauf): lädt und löst im grünen Bereich aus. 9 Stufen, Pause zwischen den Schüssen 12 s → 0,6 s. Schalter „🤖 Bot an/aus“ unter dem Laden-Knopf. Schwebt mit Wartering über dem Schützen.
+- **Kauf-Animationen:** Sternchen um die gekaufte Karte, Sternenkranz um die Kanone (Upgrade), Kugel fällt ins Rohr (Munition).
+- **Eigene Kanonen und Schützen** für die vier neuen Zeitalter (`AGES[].gun` 9–12): Speerschleuder mit Feuersteinspeer (Kittel mit Zickzack, Feder-Stirnband), Springald mit Drachenkopf auf Kufen (Nasalhelm, Umhang, Rundschild, Flechtbart), Schiffskanone auf Rollenlafette (Ringelhemd, Dreispitz, Kopftuch, Matrosenmütze), Raketenwerfer auf Kettenfahrzeug (Overall, Helm mit Goldvisier, Headset).
+- **Zündung detaillierter:** Schütze geht beim Zielen in die Knie, Hand zittert, beim Schuss Augen zu, Rückstoß-Hüpfer, freie Hand schützt das Gesicht; Kanone ruckt und kippt; Mündungsfeuer je Art (Pulverstern, Plasmaringe, Schubflamme, Sehnen-Schnalzen), Rauch, Funken bzw. Holzsplitter, Staub am Boden.
+- **🔮 Kugelzauber** (Ereignis): Die normale Kugel wird für 3–5 Schüsse zu Hüpf-, Spreng-, Bohr-, Gold-, Feder-, Blitz-, Raketen-, Magnet- oder Glückskugel. Boden-Ereignisse (Maulwurf, Schnapppflanze, Schatzkiste, Trampolin) liegen nahe am Rekord.
+- **📦 Luftboxen** am Fallschirm (22 % Chance nach einem Schuss, 6 Schüsse lang): treffen = Gold, 3× Munition, ein Schrein oder Rohstoffe.
+- **🎮 Minispiele** (Tab Challenges): Erfolg = Gold + dauerhaft +1 % Schaden/Reichweite/Gold, danach 3 min Pause je Spiel (`meta.mg`).
+- **📖 Anleitung** mit 11 Seiten: beim ersten Start, beim ersten Besuch eines Bereichs die passende Seite, jederzeit über ⚙️.
+- **Farm-Hintergrund:** Sonnenstrahlen, Saatreihen, Dorf mit Kirche, Traktor mit Staub, Vogelscheuche, Schafe, Apfelbaum, Laterne, Heugabel, Siloleiter, Dachziegel, Blumenkästen, Wäscheleine, Hofhund, Schmetterlinge, Wiese mit Gras, Klee, Blumen und Kieseln.
+- **Zeitsprung-Show:** Startturm mit wegschwenkendem Versorgungsarm, Rampe, Rauchwalze, großer Countdown, Seitenbooster und Landebeine, Himmel wird Nacht, Zeitstrudel mit Uhrenring.
+
 ## Dateien
 
 | Datei | Inhalt |
@@ -143,6 +158,8 @@ Das Grundspiel ist bewusst härter, damit der Zeitsprung der Kern ist. Stand Run
 | `farm-render.js` | Farm-Ansicht: Beete, Bauer, Bots, Scheune, Markt |
 | `bot-draw.js` | Gemeinsame Bot-Grafik und -Bewegung (Farm und Tierhof): fliegt sichtbar hin, arbeitet mit Werkzeug, fliegt zurück |
 | `animal-render.js` | Tierhof: Ställe für Kühe, Schafe, Schweine, Hühner, Ziegen, Kaninchen, Enten, Alpakas, Bienen mit Trögen, Tränken, Tieren und Bots |
+| `minigames.js` | Minispiele (Sternenfang, Tontauben, Memory, Turmbau) als eigenes Canvas im Fenster |
+| `tutorial.js` | Seiten der ausführlichen Anleitung |
 | `tools/sim.js` | Bot-Simulation für das Balancing (`HIT=0.5 TAPS=3 node tools/sim.js`) |
 | `tools/sim-rebirth.js` | Bot-Simulation mit Zeitsprüngen (`STALL=8 node tools/sim-rebirth.js`) |
 | `docs/rebirth-konzept.md` | Konzept Zeitsprung / Zeitwerkstatt |

@@ -2083,8 +2083,44 @@
       const tx = W * 0.5, ty = Math.max(40, gy * 0.16);
       return { x: r.rx + (tx - r.rx) * Math.pow(p, 1.6), y: gy - (gy - ty) * e, s: Math.max(0.035, 1 - 0.965 * Math.pow(p, 0.9)), a: 0.5 * Math.pow(p, 1.4) };
     }
+    // Runde 9 (Nico: Zeitsprung detaillierter): Startturm mit Versorgungsarm, Startrampe, Rauchwalze, großer Countdown, Zeitstrudel am Himmel
+    function drawLaunchSite(v, r) {
+      const t = r.t, gy = v.groundY, x = r.rx; if (t < JT.land * 0.6) return;
+      const a = Math.min(1, (t - JT.land * 0.6) / 0.5); c.save(); c.globalAlpha = a;
+      // Rampe mit Flammengraben
+      c.fillStyle = '#5d646e'; rr(c, x - 30, gy - 6, 60, 6, 2); c.fill(); c.fillStyle = '#2b2f36'; c.fillRect(x - 12, gy - 6, 24, 3); c.fillStyle = '#e8c15a'; for (let k = 0; k < 6; k++) c.fillRect(x - 29 + k * 10, gy - 2, 5, 2);
+      // Startturm (Gitter) rechts
+      const tx = x + 26, th = 120; c.strokeStyle = '#c0392b'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(tx, gy - 6); c.lineTo(tx, gy - th); c.moveTo(tx + 12, gy - 6); c.lineTo(tx + 12, gy - th); c.stroke();
+      c.lineWidth = 1; c.beginPath(); for (let y = gy - 6; y > gy - th; y -= 12) { c.moveTo(tx, y); c.lineTo(tx + 12, y - 12); c.moveTo(tx + 12, y); c.lineTo(tx, y - 12); c.moveTo(tx, y); c.lineTo(tx + 12, y); } c.stroke();
+      c.fillStyle = '#8a929c'; c.fillRect(tx - 2, gy - th - 4, 16, 4); c.fillStyle = Math.sin(t * 6) > 0 ? '#ff4a4a' : '#7a2a2a'; c.beginPath(); c.arc(tx + 6, gy - th - 7, 2.2, 0, TAU); c.fill();
+      // Versorgungsarm: schwenkt kurz vor dem Start weg
+      const sw = Math.min(1, Math.max(0, (t - (JT.count - 0.5)) / 0.4)); c.save(); c.translate(tx, gy - 64); c.rotate(-sw * 1.2); c.fillStyle = '#9aa3ad'; c.fillRect(-16, -2, 16, 4); c.strokeStyle = '#6d7680'; c.lineWidth = 0.8; for (let k = -14; k < 0; k += 4) { c.beginPath(); c.moveTo(k, -2); c.lineTo(k + 2, 2); c.stroke(); } c.restore();
+      // Dampf aus dem Turm während des Countdowns
+      if (t > JT.climb && t < JT.count + 0.3) for (let k = 0; k < 3; k++) { const q = ((t * 1.3 + k / 3) % 1); c.fillStyle = `rgba(255,255,255,${0.5 * (1 - q)})`; c.beginPath(); c.arc(tx - 6 - q * 10, gy - 40 - q * 18 - k * 14, 3 + q * 6, 0, TAU); c.fill(); }
+      c.restore();
+      // Rauchwalze beim Abheben: breitet sich nach beiden Seiten aus
+      if (t > JT.count - 0.1) { const k = Math.min(1, (t - JT.count + 0.1) / 1.6), fade = t > JT.fly ? Math.max(0, 1 - (t - JT.fly) / 1.2) : 1;
+        for (let i = 0; i < 14; i++) { const sd = i % 2 ? 1 : -1, d = (0.2 + (i >> 1) / 7) * k * Math.min(W * 0.45, 260), rr0 = (10 + (i >> 1) * 3) * (0.5 + k * 0.7);
+          c.fillStyle = `rgba(${235 - i * 3},${232 - i * 3},${228 - i * 3},${0.75 * fade})`; c.beginPath(); c.arc(x + sd * d, gy - rr0 * 0.6 - Math.sin(i + t) * 2, rr0, 0, TAU); c.fill(); }
+        if (t < JT.count + 0.6) { const g = c.createRadialGradient(x, gy - 10, 2, x, gy - 10, 70); g.addColorStop(0, `rgba(255,220,120,${0.8 * (1 - (t - JT.count) / 0.6)})`); g.addColorStop(1, 'rgba(255,150,50,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, gy - 10, 70, 0, TAU); c.fill(); } }
+    }
+    function drawJumpSky(v, r) { // Himmel wird dunkler, Sterne, Zeitstrudel mit Uhrenring dort, wo die Rakete verschwindet
+      const t = r.t; if (t < JT.climb) return;
+      const k = Math.min(1, (t - JT.climb) / 2), gy = v.groundY;
+      c.fillStyle = `rgba(14,10,40,${0.45 * k})`; c.fillRect(0, 0, W, gy);
+      c.fillStyle = '#fff'; for (let i = 0; i < 40; i++) { c.globalAlpha = k * (0.4 + 0.4 * Math.sin(t * 3 + i)); c.fillRect(hsh(i * 3) * W, hsh(i * 7) * gy * 0.7, 1.6, 1.6); } c.globalAlpha = 1;
+      if (t > JT.count + 0.8) { const tx = W * 0.5, ty = Math.max(40, gy * 0.16), a = Math.min(1, (t - JT.count - 0.8) / 0.8), R = Math.min(W, H) * 0.13 * a * (t > JT.fly + 0.3 ? Math.max(0, 1 - (t - JT.fly - 0.3) / 0.8) : 1);
+        if (R > 1) { swirl(tx, ty, R, t, a); c.save(); c.translate(tx, ty); c.strokeStyle = 'rgba(255,240,200,0.85)'; c.lineWidth = 1.6; c.beginPath(); c.arc(0, 0, R * 0.8, 0, TAU); c.stroke();
+          c.font = `700 ${Math.max(7, R * 0.16)}px Fredoka, system-ui`; c.fillStyle = '#fff3d0'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (let q = 0; q < 12; q++) { const an = q / 12 * TAU - Math.PI / 2 + t * 0.6; c.fillText(String(q || 12), Math.cos(an) * R * 0.95, Math.sin(an) * R * 0.95); } c.restore(); } }
+      // Großer Countdown in der Mitte
+      const c0 = JT.climb + 0.15; [3, 2, 1, 0].forEach((n, q) => { const st0 = c0 + q * 0.33 + (n === 0 ? JT.count - c0 - 0.99 : 0), d = t - st0; if (d < 0 || d > 0.45) return;
+        const e = d / 0.45, sc = 1.6 - 0.6 * Math.min(1, e * 3); c.save(); c.globalAlpha = 1 - Math.max(0, e - 0.6) / 0.4; c.translate(W / 2, gy * 0.42); c.scale(sc, sc); c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.font = `800 ${Math.min(64, W / 7)}px Fredoka, system-ui, sans-serif`; c.lineWidth = 7; c.strokeStyle = 'rgba(20,10,50,0.85)'; const txt = n ? String(n) : 'START!'; c.strokeText(txt, 0, 0); c.fillStyle = n ? '#7ff6ff' : '#ffd23f'; c.fillText(txt, 0, 0);
+        c.strokeStyle = `rgba(127,246,255,${1 - e})`; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, 40 + e * 60, 0, TAU); c.stroke(); c.restore(); });
+    }
     function drawRocket(v) {
       const r = v.rocket; if (!r) return;
+      drawJumpSky(v, r); drawLaunchSite(v, r);
       const p = rocketPos(v, r), t = r.t, gy = v.groundY;
       if (t > JT.fly) { // nur noch ein funkelnder Punkt am Himmel
         const k = Math.min(1, (t - JT.fly) / 0.5), tw = 1 - k;
@@ -2102,6 +2138,12 @@
       if (t > JT.door && t < JT.climb + 0.2) { // Leiter
         c.strokeStyle = '#8d939b'; c.lineWidth = 2; c.beginPath(); c.moveTo(-18, 0); c.lineTo(-11, -56); c.moveTo(-12, 0); c.lineTo(-5, -56); for (let k = 1; k < 7; k++) { const yy = -k * 8; c.moveTo(-18 + k * 1, yy); c.lineTo(-12 + k * 1, yy); } c.stroke();
       }
+      // Seitenbooster, Düsenglocke, Landebeine (klappen beim Flug ein)
+      const leg = t < JT.land ? 0.3 : t > JT.count ? Math.max(0, 1 - (t - JT.count) / 0.4) : 1;
+      c.strokeStyle = '#5d646e'; c.lineWidth = 2; [-1, 1].forEach(d => { c.beginPath(); c.moveTo(d * 8, -14); c.lineTo(d * (10 + 12 * leg), -2 + 2 * leg); c.stroke(); c.fillStyle = '#3a3f4a'; c.fillRect(d * (10 + 12 * leg) - 3, -1 + 2 * leg, 6, 2); });
+      c.fillStyle = '#4a515c'; c.beginPath(); c.moveTo(-6, -4); c.lineTo(-8, 3); c.lineTo(8, 3); c.lineTo(6, -4); c.closePath(); c.fill(); c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(-6, -3, 2, 5);
+      [-1, 1].forEach(d => { const bxx = d * 13; const bg2 = c.createLinearGradient(bxx - 3.5, 0, bxx + 3.5, 0); bg2.addColorStop(0, '#b8bec7'); bg2.addColorStop(0.5, '#f4f6f8'); bg2.addColorStop(1, '#8e959f'); c.fillStyle = bg2; c.beginPath(); c.moveTo(bxx - 3.5, -4); c.lineTo(bxx - 3.5, -34); c.quadraticCurveTo(bxx, -44, bxx + 3.5, -34); c.lineTo(bxx + 3.5, -4); c.fill(); c.fillStyle = '#d9473b'; c.fillRect(bxx - 3.5, -30, 7, 2); c.fillStyle = '#4a515c'; c.fillRect(bxx - 2.5, -4, 5, 3);
+        if (flying) { const fl2 = 12 + Math.sin(t * 60 + d) * 3; const g3 = c.createLinearGradient(0, 0, 0, fl2); g3.addColorStop(0, '#fff3b0'); g3.addColorStop(1, 'rgba(255,120,40,0)'); c.fillStyle = g3; c.beginPath(); c.moveTo(bxx - 2.5, -1); c.quadraticCurveTo(bxx, fl2 * 1.3, bxx + 2.5, -1); c.fill(); } });
       // Flossen
       c.fillStyle = '#d9473b'; [-1, 1].forEach(d => { c.beginPath(); c.moveTo(d * 9, -22); c.lineTo(d * 20, -2); c.lineTo(d * 20, 4); c.lineTo(d * 9, -4); c.closePath(); c.fill(); });
       // Rumpf
@@ -2110,6 +2152,11 @@
       c.fillStyle = '#d9473b'; c.beginPath(); c.moveTo(-7.5, -76); c.quadraticCurveTo(0, -80, 7.5, -76); c.quadraticCurveTo(6, -88, 0, -98); c.quadraticCurveTo(-6, -88, -7.5, -76); c.fill();
       c.fillStyle = '#5d6a78'; c.fillRect(-10, -8, 20, 4); c.fillStyle = '#d9473b'; c.fillRect(-10, -30, 20, 3);
       c.fillStyle = '#3b3190'; c.fillRect(-1, -28, 2, 20);
+      c.strokeStyle = 'rgba(60,70,80,0.3)'; c.lineWidth = 0.7; [-40, -66].forEach(yy => { c.beginPath(); c.moveTo(-10, yy); c.lineTo(10, yy); c.stroke(); }); // Panelnähte
+      c.fillStyle = 'rgba(60,70,80,0.45)'; for (let yy = -12; yy > -72; yy -= 6) { c.beginPath(); c.arc(-8.2, yy, 0.6, 0, TAU); c.arc(8.2, yy, 0.6, 0, TAU); c.fill(); } // Nieten
+      c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(0, -22, 3.2, 0, TAU); c.fill(); c.fillStyle = '#3b3190'; c.font = '700 4.5px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ES', 0, -21.8); // Abzeichen
+      c.strokeStyle = '#8d939b'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, -98); c.lineTo(0, -106); c.stroke(); c.fillStyle = Math.sin(t * 8) > 0 ? '#7ff6ff' : '#2a6a8a'; c.beginPath(); c.arc(0, -106, 1.4, 0, TAU); c.fill(); // Antenne
+      c.fillStyle = '#8d939b'; c.beginPath(); c.arc(0, -40 + 0, 0, 0, TAU); c.fill();
       // Fenster mit Schütze
       c.fillStyle = '#8d939b'; c.beginPath(); c.arc(0, -58, 7.5, 0, TAU); c.fill();
       c.fillStyle = '#9fe0ff'; c.beginPath(); c.arc(0, -58, 5.5, 0, TAU); c.fill();
