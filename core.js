@@ -19,7 +19,7 @@
     steps: 2,                                     // Stufen je Upgrade-Linie und Zeitalter (Runde 8: 2 statt 3)
     goal: 1000, offlineCap: 8 * 3600,
     spK: 10, spExp: 0.4, spMin: 1, spWin: 25, wsG: 1.5,
-    wsAder: 0.4, wsHaende: 0.4, wsSchlag: 0.25, wsLauf: 0.12, wsKugel: 0.25, wsPlaene: 0.07, wsLinse: 0.1, wsVogel: 0.15, wsKrit: 0.2, wsSegen: 0.1, wsMeister: 0.1, wsTrainer: 0.25, wsDaumen: 0.25, // Zeitwerkstatt je Stufe // Zeitsprung: Splitter = spK × Rekord_km^spExp, ab spMin km; Kosten-Wachstum Zeitwerkstatt
+    wsAder: 0.4, wsHaende: 0.4, wsSchlag: 0.25, wsLauf: 0.12, wsKugel: 0.25, wsPlaene: 0.07, wsLinse: 0.1, wsVogel: 0.15, wsKrit: 0.2, wsSegen: 0.1, wsMeister: 0.1, wsTrainer: 0.25, wsDaumen: 0.25, animalGold: 5, // animalGold: Runde 9 (Nico): Tierprodukte bringen ×5 Gold // Zeitwerkstatt je Stufe // Zeitsprung: Splitter = spK × Rekord_km^spExp, ab spMin km; Kosten-Wachstum Zeitwerkstatt
   }, root.JS_P || {});
 
   const LINES = [
@@ -304,6 +304,16 @@
     const c = ammoCost(s, id); if (s.gold < c) return false;
     s.gold -= c; s.ammo[id] = (s.ammo[id] || 0) + AMMO_PACK; return true;
   }
+  // Schuss-Bot (Runde 9, Nico): lädt und löst die Kanone selbst aus, sobald die Leiste im grünen Bereich ist.
+  // Anfangs sehr langsam (12 s Pause zwischen den Schüssen), jede Stufe schneller. Gilt für diesen Lauf.
+  const GBOT_WAIT = [12, 9, 7, 5.2, 3.8, 2.7, 1.8, 1.1, 0.6], GBOT_MAX = GBOT_WAIT.length;
+  const gbotLv = s => (s.gbot && s.gbot.lv) || 0;
+  const gbotWait = (s, lv) => GBOT_WAIT[Math.max(0, Math.min(GBOT_MAX, lv == null ? gbotLv(s) : lv) - 1)];
+  const gbotCost = s => Math.round(goldUnit(s) * 30 * Math.pow(2.3, gbotLv(s)));
+  function buyGBot(s) {
+    const lv = gbotLv(s), c = gbotCost(s); if (lv >= GBOT_MAX || s.gold < c) return false;
+    s.gold -= c; s.gbot = { lv: lv + 1, on: s.gbot ? s.gbot.on !== false : true }; return true;
+  }
   // Nimmt eine Munition aus dem Vorrat (Standardkugel, wenn nichts mehr da ist)
   function takeAmmo(s) {
     const id = s.ammoSel || 'kugel';
@@ -560,7 +570,7 @@
     });
   }
   const PRODS = ANIMALS.map(a => a.prod);
-  const goodSell = (s, id) => (PRODS.includes(id) ? ANIMALS.find(a => a.prod === id).sell : cropOf(id).sell) * fUnit(s) * (1 + P.wsDaumen * W(s, 'daumen')) * (1 + shrineSum(s).farm);
+  const goodSell = (s, id) => (PRODS.includes(id) ? ANIMALS.find(a => a.prod === id).sell * P.animalGold : cropOf(id).sell) * fUnit(s) * (1 + P.wsDaumen * W(s, 'daumen')) * (1 + shrineSum(s).farm);
 
   // ---------- Zustand ----------
   function newState(meta) {
@@ -765,6 +775,6 @@
     return nf(n / 1e9, 2) + ' Mrd.';
   }
 
-  root.JS = { FOODS, FOOD_F, penBots, aBotLv, animalOpen, ANIMALS, PEN_MAX, FEED_PACK, FEED_TIER, FOOD_NAME, ABOTS, animalOf, feedId, feedName, penOf, feedState, animalCost, feedCost, feedUnlockCost, aBotCost, animalTime, buyAnimal, buyFeed, unlockFeed, buyABot, animalAct, penTodo, goodSell, plotAge, ammoDesc, FERT_MAX, growSpeed, fertCost, buyFert, farmTodo, CROPS, BOTS, FARM_MAX, SEED_PACK, farmOf, cropOf, seedCost, sellPrice, plotCost, cropCost, botCost, farmAct, grainValue, farmSell, buySeeds, buyPlot, buyCrop, buyBot, tickFarm, W, AMMO, AMMO_PACK, ammoCost, buyAmmo, takeAmmo, goldUnit, SHRINE, shrineSum, shrineOffers, shrineCost, buyShrine, rerollCost, rerollShrines, shrineText, trainBonus, trainReward, WORKSHOP, wsList, wsBuy, wsCost, splitterFor, jumpPreview, jumpUnlocked, rebirth, migrate, newMeta, startGold, workers, P, LINES, AGES, MATS, OBS, CHALLENGES, newState, stats, quality, shotGold, obsState, obsDone, nextBlocking, ageObstaclesDone,
+  root.JS = { GBOT_MAX, gbotLv, gbotWait, gbotCost, buyGBot, FOODS, FOOD_F, penBots, aBotLv, animalOpen, ANIMALS, PEN_MAX, FEED_PACK, FEED_TIER, FOOD_NAME, ABOTS, animalOf, feedId, feedName, penOf, feedState, animalCost, feedCost, feedUnlockCost, aBotCost, animalTime, buyAnimal, buyFeed, unlockFeed, buyABot, animalAct, penTodo, goodSell, plotAge, ammoDesc, FERT_MAX, growSpeed, fertCost, buyFert, farmTodo, CROPS, BOTS, FARM_MAX, SEED_PACK, farmOf, cropOf, seedCost, sellPrice, plotCost, cropCost, botCost, farmAct, grainValue, farmSell, buySeeds, buyPlot, buyCrop, buyBot, tickFarm, W, AMMO, AMMO_PACK, ammoCost, buyAmmo, takeAmmo, goldUnit, SHRINE, shrineSum, shrineOffers, shrineCost, buyShrine, rerollCost, rerollShrines, shrineText, trainBonus, trainReward, WORKSHOP, wsList, wsBuy, wsCost, splitterFor, jumpPreview, jumpUnlocked, rebirth, migrate, newMeta, startGold, workers, P, LINES, AGES, MATS, OBS, CHALLENGES, newState, stats, quality, shotGold, obsState, obsDone, nextBlocking, ageObstaclesDone,
     upgCost, upgList, canAfford, buy, tapPower, upgradesDone, canAgeUp, ageUp, resInfo, tap, resAction, tickRes, canTrade, tradeRate, trade, neededMats, offline, bonusText, chBonus, chalFor, ageRange, partLevel, partPos, fmtKm, fmtNum };
 })(typeof window !== 'undefined' ? window : globalThis);

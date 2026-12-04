@@ -1609,6 +1609,18 @@
       (SHRINES[k] || SHRINES.dmg)(t, pr);
       c.restore();
     }
+    // Schuss-Bot (Runde 9): schwebt über dem Schützen, Ring zeigt die Wartezeit bis zum nächsten Schuss, beim Auslösen drückt er
+    const gunBotM = { x: 0, y: 0, ph: 0.7, st: 'home', t: 0, face: 1, tilt: 0, q: [] };
+    function drawGunBot(v, gy) {
+      const g = v.gbot, bx = v.playerX + 4, press = v.botPress || 0, by = gy - 92 + press * 16, s = 1.35;
+      gunBotM.st = press > 0 || g.aim ? 'work' : 'home'; gunBotM.t = g.aim ? (v.time * 1.5) % 1 : 1 - press;
+      window.ESBot.draw(c, { b: gunBotM, x: bx, y: by, gy: null, t: v.time, s, col: '#3fa9f5', kind: 'coin', label: g.aim ? 'Zielt …' : null });
+      if (!g.aim && press <= 0) { // Wartering
+        const p = Math.min(1, g.t / g.wait);
+        c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.arc(bx, by - 2, 19, 0, TAU); c.stroke();
+        c.strokeStyle = '#7fd4ff'; c.beginPath(); c.arc(bx, by - 2, 19, -Math.PI / 2, -Math.PI / 2 + p * TAU); c.stroke();
+      }
+    }
     // Schrein-Vorschau für den Shop: dasselbe detaillierte Bauwerk, größer
     function drawShrine(cv, k, age, t) {
       const keep = c; c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
@@ -1850,6 +1862,27 @@
       c.font = '700 22px Fredoka, system-ui, sans-serif'; c.fillStyle = '#fff'; c.fillText(e.icon + ' ' + e.name, 0, 2);
       c.font = '500 12px Fredoka, system-ui, sans-serif'; c.fillStyle = '#e8dcc8'; c.fillText(e.desc || '', 0, 22);
       c.restore();
+    }
+    // Kauf-Animationen (Runde 9, Nico): Upgrade = Sternchenkranz um die Kanone, Munition = Kugel fällt ins Rohr
+    function drawBuyFx(v, gy) {
+      const cx = v.x0, cy = gy - 26;
+      if (v.upFx) {
+        const t = v.upFx.t, k = Math.min(1, t / 1.5), a = t < 0.2 ? t / 0.2 : 1 - Math.max(0, (t - 1) / 0.5);
+        c.save(); c.globalAlpha = Math.max(0, a);
+        const gl = c.createRadialGradient(cx, cy, 4, cx, cy, 70); gl.addColorStop(0, 'rgba(255,240,170,0.55)'); gl.addColorStop(1, 'rgba(255,240,170,0)');
+        c.fillStyle = gl; c.beginPath(); c.arc(cx, cy, 70, 0, TAU); c.fill();
+        for (let i = 0; i < 10; i++) { const an = i / 10 * TAU + t * 2.2, r = 34 + k * 26 + Math.sin(t * 8 + i) * 4; star(cx + Math.cos(an) * r, cy + Math.sin(an) * r * 0.8, 4 + (i % 3) * 1.6 + Math.sin(t * 10 + i) * 1.2, t * 4 + i, i % 2 ? '#fff6c8' : '#ffd23f'); }
+        for (let i = 0; i < 6; i++) { const an = i / 6 * TAU - t * 3.1, r = 18 + k * 50; star(cx + Math.cos(an) * r, cy + Math.sin(an) * r * 0.7 - k * 14, 2.6, -t * 5, '#ffffff'); }
+        c.restore();
+      }
+      if (v.ammoFx) {
+        const f = v.ammoFx, t = f.t, m = muzzle(v.age, v.angle, v.cur), mx = cx + m.x, my = gy + m.y;
+        if (t < 0.55) { const p = t / 0.55, x = mx + (1 - p) * 30, y = my - 130 * (1 - p * p) - 6; c.save(); c.translate(x, y); c.scale(1.4, 1.4); drawAmmo(f.id, 0, 0, 0, -1, v.time); c.restore(); }
+        else { const p = Math.min(1, (t - 0.55) / 0.7); c.save(); c.globalAlpha = 1 - p;
+          c.strokeStyle = '#ffe58a'; c.lineWidth = 3 * (1 - p) + 1; c.beginPath(); c.arc(mx, my, 8 + p * 30, 0, TAU); c.stroke();
+          for (let i = 0; i < 8; i++) { const an = i / 8 * TAU + 0.3, r = 10 + p * 34; star(mx + Math.cos(an) * r, my + Math.sin(an) * r, 3.4 * (1 - p) + 1, p * 6, i % 2 ? '#fff' : '#ffd23f'); }
+          c.restore(); }
+      }
     }
     // Kurzer Effekt beim Auslösen im grünen Bereich: Ringe, Strahlen, aufblitzende Leiste
     function drawGoodFx(v) {
@@ -2218,7 +2251,13 @@
       }
       if (v.lastLand) flag(v.x0 + v.lastLand.x * v.scale, gy, '#4ccf6a', v.lastLand.text, 30);
       // Schreine direkt hinter der Kanone (je gekaufter Art einer)
-      if (!v.chal || v.chal.train) { const ks = v.shrineK || [], back = ks.slice(5), x0s = Math.max(24, v.x0 - 46); back.forEach((k, i) => drawShrineScene(x0s + 26 + i * 44, gy - 22, k, v.time, i + 5, 0.78)); ks.slice(0, 5).forEach((k, i) => drawShrineScene(x0s + i * 54, gy - 9, k, v.time, i)); }
+      // Schreine ein paar Meter hinter dem Schützen, ganz sichtbar (Platz schafft game.js über v.shrineLay)
+      if ((!v.chal || v.chal.train) && v.shrineLay && v.shrineLay.n) {
+        const L = v.shrineLay, ks = (v.shrineK || []).slice(0, L.n), right = v.x0 - 30 - 34, x1 = right - (L.cols - 0.5) * L.step;
+        const front = ks.slice(0, L.cols), back = ks.slice(L.cols);
+        back.forEach((k, i) => drawShrineScene(x1 + (i + 0.5) * L.step, gy - 10 - 24 * L.sc, k, v.time, i + 5, L.sc * 0.85));
+        front.forEach((k, i) => drawShrineScene(x1 + i * L.step, gy - 7, k, v.time, i, L.sc));
+      }
       // Kanone und Spieler
       (v.events || []).forEach(e => drawWeather(v, e));
       if (v.ageFx) { // alte Kanone schrumpft und glüht, neue springt mit Überschwingen heraus
@@ -2233,6 +2272,7 @@
         drawAddons(v, cx, gy, v.age, v.angle, v.cur);
         if (!v.hidePlayer) drawPlayer(v, v.playerX, gy - (v.playerY || 0), v.age, v.time, v.walking ? 'walk' : v.pose, (v.skins || {})[v.age], v.act);
       }
+      if (v.gbot && !v.ageFx && !v.hidePlayer && window.ESBot) drawGunBot(v, gy);
       drawRocket(v);
       if (v.flash > 0) {
         c.fillStyle = `rgba(255,220,120,${v.flash})`; c.beginPath(); c.arc(ballOrigin.x, ballOrigin.y, 18 * v.flash + 6, 0, TAU); c.fill();
@@ -2268,6 +2308,7 @@
         c.strokeText(t, W / 2, 14); c.fillStyle = '#fff'; c.fillText(t, W / 2, 14);
       }
       drawGoodFx(v);
+      drawBuyFx(v, gy);
       (v.events || []).forEach((e, k) => drawEventBadge(v, e, k));
       drawEventIntro(v);
       drawAgeFx(v);

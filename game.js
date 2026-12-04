@@ -4,7 +4,7 @@
   const J = window.JS;
   const $ = q => document.querySelector(q);
   const SAVE = 'jushoot-v2', SCORES = 'jushoot-scores';
-  const VERSION = '0.9.7'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
+  const VERSION = '0.9.8'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
   const G = 9.81e-3; // km/s²
 
   // ---------- Speichern ----------
@@ -62,10 +62,19 @@
     const sz = R.resize();
     view.W = sz.W; view.H = sz.H;
     view.groundY = Math.round(sz.H - Math.max(34, sz.H * 0.13));
-    view.x0 = Math.round(Math.max(64, Math.min(110, sz.W * 0.12)));
+    view.x0b = Math.round(Math.max(64, Math.min(110, sz.W * 0.12)));
+    view.x0 = view.x0b + shrineLay((view.shrineK || []).length).space;
     view.playerX = shootX(); // der Schütze bleibt an der Kanone stehen
   }
   const shootX = () => view.x0 - 30;
+  // Schreine stehen ein paar Meter hinter dem Schützen (Runde 9, Nico): die Kanone rückt dafür nach rechts.
+  // Bis 4 Arten eine Reihe, sonst zwei versetzte Reihen (hintere etwas höher und kleiner).
+  const SHR_STEP = 50;
+  function shrineLay(n) {
+    if (!n) return { n: 0, space: 0 };
+    const A = Math.max(120, Math.min(view.W * 0.3, 300)), cols = n <= 4 ? n : Math.ceil(n / 2), sc = Math.min(0.85, A / (cols * SHR_STEP));
+    return { n, cols, sc, step: SHR_STEP * sc, space: Math.round(cols * SHR_STEP * sc + 34) };
+  }
   // Schütze während des Zeitsprungs: läuft zur Rakete, klettert die Leiter hoch, verschwindet darin
   function jumpPlayer() {
     view.playerY = 0; view.hidePlayer = false; view.playerX = shootX();
@@ -248,6 +257,49 @@
     });
     if (ended) { eventCool = 1; return; }
     spawnEvent();
+  }
+
+  // ---------- Schuss-Bot (Runde 9): wartet je nach Stufe, lädt dann und löst im grünen Bereich aus ----------
+  let gbotT = 0;
+  const gbotActive = () => J.gbotLv(s) > 0 && s.gbot.on !== false && !chal && !$('#modal:not([hidden])');
+  function gbotStep(dt) {
+    view.gbot = J.gbotLv(s) > 0 && s.gbot.on !== false && !chal ? { lv: J.gbotLv(s), wait: J.gbotWait(s), t: gbotT, aim: phase === 'aim' && !!view.botAim } : null;
+    if (!gbotActive()) { gbotT = 0; view.botAim = false; return; }
+    if (phase === 'idle') { gbotT += dt; if (gbotT >= J.gbotWait(s)) { gbotT = 0; view.lastLand = null; view.trail = []; startAim(); view.botAim = true; } }
+    else if (phase === 'aim' && view.botAim && view.bar && Math.abs(view.bar.pos - 0.5) * 2 < view.bar.zone * 0.85) { view.botAim = false; view.botPress = 1; release(); }
+    else if (phase !== 'aim') gbotT = 0;
+  }
+  function updateBotBtn() {
+    const b = $('#botBtn'), lv = J.gbotLv(s); b.hidden = !lv; if (!lv) return;
+    const on = s.gbot.on !== false; b.classList.toggle('on', on); b.textContent = on ? '🤖 Bot an' : '🤖 aus';
+    b.title = on ? 'Schuss-Bot schießt automatisch. Tippen zum Ausschalten.' : 'Schuss-Bot ist aus. Tippen zum Einschalten.';
+  }
+  $('#botBtn').addEventListener('click', () => { if (!s.gbot) return; s.gbot.on = s.gbot.on === false; gbotT = 0; view.botAim = false; sfx('click'); toast(s.gbot.on ? '🤖 Schuss-Bot schießt jetzt für dich' : '🤖 Schuss-Bot pausiert: du schießt selbst'); updateBotBtn(); save(); });
+  const fmtSec = x => (x < 10 ? String(Math.round(x * 10) / 10).replace('.', ',') : Math.round(x)) + ' s';
+
+  // ---------- Kauf-Animationen (Runde 9): Sternchen um die gekaufte Karte, Effekt an der Kanone ----------
+  function sparkleAt(r, n, glyphs) {
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    for (let i = 0; i < n; i++) {
+      const el = document.createElement('span'); el.className = 'spark'; el.textContent = glyphs[i % glyphs.length];
+      const an = i / n * Math.PI * 2 + Math.random() * 0.4, rx = r.width / 2 + 14 + Math.random() * 18, ry = r.height / 2 + 12 + Math.random() * 14;
+      el.style.left = cx + 'px'; el.style.top = cy + 'px'; el.style.setProperty('--dx', Math.cos(an) * rx + 'px'); el.style.setProperty('--dy', Math.sin(an) * ry + 'px');
+      el.style.animationDelay = (i % 4) * 0.05 + 's'; el.style.fontSize = (12 + Math.random() * 10) + 'px';
+      document.body.appendChild(el); setTimeout(() => el.remove(), 1300);
+    }
+  }
+  function flyIcon(from, html, to) {
+    const el = document.createElement('span'); el.className = 'flyicon'; el.innerHTML = html;
+    el.style.left = (from.left + from.width / 2) + 'px'; el.style.top = (from.top + from.height / 2) + 'px'; document.body.appendChild(el);
+    requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transform = `translate(${to.x - from.left - from.width / 2}px, ${to.y - from.top - from.height / 2}px) scale(0.6)`; el.style.opacity = '0.2'; }));
+    setTimeout(() => el.remove(), 750);
+  }
+  function buyFx(bt, kind, a) {
+    const card = bt.closest('.card') || bt, r = card.getBoundingClientRect();
+    if (r.width) sparkleAt(r, kind === 'ammo' ? 10 : 16, kind === 'ammo' ? ['✦', '✧', '•'] : ['★', '✦', '✧', '★']);
+    const cv = $('#stage').getBoundingClientRect(), vis = onCanvas() && cv.width > 0;
+    if (kind === 'ammo') { view.ammoFx = { t: 0, id: a.id }; if (vis && r.width) { const br = bt.getBoundingClientRect(); flyIcon(br, a.icon, { x: cv.left + view.x0, y: cv.top + view.groundY - 40 }); } }
+    else view.upFx = { t: 0 };
   }
 
   // ---------- Schuss-Ablauf ----------
@@ -690,6 +742,7 @@
     if (stageView === 'res') for (const id in got) { const i = J.MATS.findIndex(m => m.id === id); if (tiles[i]) tiles[i].pop(i, got[id], true); }
     jumpPlayer(); view.act = Math.max(0, (view.act || 0) - dt * 2.2); if (view.pose === 'fire' && view.act <= 0) view.pose = 'idle';
     if (phase === 'aim' && view.bar) { view.bar.t += dt * J.stats(s).barSpeed; const f = view.bar.t % 2; view.bar.pos = f < 1 ? f : 2 - f; }
+    gbotStep(dt); view.botPress = Math.max(0, (view.botPress || 0) - dt * 2.5);
     if (chal && chal.targets) chal.targets.forEach(t => { if (t.kind === 'lift') { t.y = t.by + (t.hi - t.by) * (0.5 + 0.5 * Math.sin(view.time * 1.25 + t.ph)); return; } if (t.kind) return; if (!t.hit) { t.x = t.bx * (1 + (chal.pad ? chal.c.tmove || 0 : chal.c.move || 0) * Math.sin(view.time * 0.9 + t.ph)); if (chal.c.moveY) t.y = t.by * (1 + chal.c.moveY * Math.sin(view.time * 1.6 + t.ph * 2)); } });
     if (chal && chal.ground && chal.ground.move && !(phase === 'land' && shot && shot.inChal)) { const g = chal.ground; g.x = g.at * (1 + g.move * Math.sin(view.time * g.sp + g.ph)); }
     if (chal && chal.pad) { const g = chal.pad; g.x = g.at * (1 + g.move * Math.sin(view.time * g.sp + g.ph)); g.boing = Math.max(0, g.boing - dt * 1.6); }
@@ -720,6 +773,8 @@
     { const e = evOf('bird'); if (e && e.fly && !e.fly.hit) { const f = e.fly, w = view.time * 0.9 + f.ph; f.x = e.cx + Math.cos(w) * e.rad; f.y = e.cy + Math.sin(w) * e.rad * 0.6; f.vx = -Math.sin(w); } }
     if (phase !== 'flight' && phase !== 'land') view.flyers = birdFlyers();
     view.events.forEach(e => { if (e.pop) e.pop = Math.max(0, e.pop - dt * 1.2); if (e.snap) e.snap = Math.max(0, e.snap - dt * 0.8); if (e.flash) e.flash = Math.max(0, e.flash - dt * 1.5); if (e.spin) e.spin = Math.max(0, e.spin - dt); });
+    if (view.upFx) { view.upFx.t += rdt; if (view.upFx.t > 1.5) view.upFx = null; }
+    if (view.ammoFx) { view.ammoFx.t += rdt; if (view.ammoFx.t > 1.3) view.ammoFx = null; }
     if (view.goodFx) { view.goodFx.t += rdt; if (view.goodFx.t > 0.8) view.goodFx = null; }
     if (view.intro) { view.intro.t += dt; if (view.intro.t > 2.4) view.intro = null; }
     if (chal && chal.reward) chal.reward.t += rdt;
@@ -731,7 +786,7 @@
     view.parts = view.parts.filter(p => p.life > 0);
     view.texts.forEach(t => { t.y -= 26 * dt; t.life -= dt; });
     view.texts = view.texts.filter(t => t.life > 0);
-    const realAge = view.ageFx && view.ageFx.t < 1.1 ? view.ageFx.from : s.age; view.age = VIS(realAge); view.realAge = realAge; view.angle = s.angle; view.phase = phase; view.cur = VCUR(s.cur); view.dev = dev; view.skins = {}; [view.ageFx && view.ageFx.to, view.ageFx && view.ageFx.from, realAge].forEach(a => { if (a != null) view.skins[VIS(a)] = s.meta.skins[a] || 0; }); view.shrineK = [...new Set((s.shrines || []).map(x => x.k))]; view.trainN = s.meta.train.n;
+    const realAge = view.ageFx && view.ageFx.t < 1.1 ? view.ageFx.from : s.age; view.age = VIS(realAge); view.realAge = realAge; view.angle = s.angle; view.phase = phase; view.cur = VCUR(s.cur); view.dev = dev; view.skins = {}; [view.ageFx && view.ageFx.to, view.ageFx && view.ageFx.from, realAge].forEach(a => { if (a != null) view.skins[VIS(a)] = s.meta.skins[a] || 0; }); view.shrineK = [...new Set((s.shrines || []).map(x => x.k))]; { const L = shrineLay(view.chal && !view.chal.train ? 0 : view.shrineK.length), tx = view.x0b + L.space; view.shrineLay = L; if (Math.abs(view.x0 - tx) > 0.3) { view.x0 = Math.abs(view.x0 - tx) < 1 ? tx : view.x0 + (tx - view.x0) * Math.min(1, dt * 5); if (!view.rocket) view.playerX = shootX(); } } view.trainN = s.meta.train.n;
     if (dev.info) { const st = J.stats(s); view.info = [`${Math.round(fps)} fps · Zoom ×${zoom.toFixed(2)} · ${Math.round(view.scale)} px/km`, `Reichweite ${J.fmtKm(st.range)} · bei ${s.angle}°/${s.power} %: ${J.fmtKm(reachNow())}`, `Schaden ${J.fmtNum(st.dmg)} · Zone ${Math.round(st.zone * 100)} % · Vorschau ${Math.round(st.preview * 100)} %`, `Schüsse ${s.shots} · Ereignis ${view.events.map(e => e.type).join('+') || '–'}`]; } else view.info = null;
     if (onCanvas()) R.draw(view);
     if (stageView === 'res') drawResStage(dt);
@@ -1170,7 +1225,7 @@
   }
 
   function renderAll() {
-    renderHud();
+    renderHud(); updateBotBtn();
     if (tab === 'cannon') renderCannon(); else if (tab === 'chal') renderChal(); else if (tab === 'jump') renderJump(); else if (tab === 'shop') renderShop(); else renderScores();
     renderAmmoBar();
   }
@@ -1184,6 +1239,11 @@
       h += `<div class="card upg"><div class="ammo-ic">${a.icon}</div><div class="info"><div class="name">${esc(a.name)} <span class="muted">· Vorrat ${n}</span></div><div class="muted">${esc(J.ammoDesc(s, a.id))}</div></div>
         <button class="btn" data-ammo="${a.id}" ${s.gold >= c ? '' : 'disabled'}>${J.AMMO_PACK}× ${COIN()} ${J.fmtNum(c)}</button></div>`;
     });
+    { // Schuss-Bot (Runde 9)
+      const lv = J.gbotLv(s), max = lv >= J.GBOT_MAX, c = J.gbotCost(s);
+      h += `<h4 class="sub">Schuss-Bot</h4><div class="card upg"><div class="ammo-ic">🤖</div><div class="info"><div class="name">Schuss-Bot${lv ? ' <span class="muted">· Stufe ' + lv + '/' + J.GBOT_MAX + '</span>' : ''}</div><div class="muted">${lv ? 'Lädt und löst die Kanone selbst im grünen Bereich aus, alle ' + fmtSec(J.gbotWait(s)) + '. Ein- und ausschalten mit 🤖 oben im Spielfeld.' : 'Lädt und löst die Kanone selbst aus. Anfangs langsam (alle ' + fmtSec(J.gbotWait(s, 1)) + '), mit jeder Stufe schneller.'}${lv && !max ? ' Nächste Stufe: alle ' + fmtSec(J.gbotWait(s, lv + 1)) + '.' : ''}</div></div>
+        ${max ? '<span class="muted small">max.</span>' : `<button class="btn" data-gbot ${s.gold >= c ? '' : 'disabled'}>${lv ? 'Upgrade' : 'Kaufen'} ${COIN()} ${J.fmtNum(c)}</button>`}</div>`;
+    }
     const sum = J.shrineSum(s), own = s.shrines.length;
     h += `<h4 class="sub">Schreine</h4><div class="card shrine-sum"><b>⛩️ ${own} ${own === 1 ? 'Schrein' : 'Schreine'} aufgestellt</b><div class="muted">${own ? J.SHRINE.filter(d => sum[d.k] > 0).map(d => d.icon + ' ' + pctTxt(sum[d.k]) + ' ' + d.txt.replace('% ', '')).join(' · ') : 'Schreine verbessern deine Kanone dauerhaft für diesen Lauf. Jeder weitere wird teurer.'}</div></div>`;
     J.shrineOffers(s).forEach((o, i) => {
@@ -1215,7 +1275,7 @@
     if (stageView === 'farm') renderFarm();
     let nsig = tab + '|' + phase + (chal ? 'c' : '');
     if (tab === 'cannon') nsig += J.upgList(s).map(u => J.canAfford(s, u.cost) ? 1 : 0).join('') + J.canAgeUp(s) + Object.values(s.mats).join(',');
-    if (tab === 'shop') nsig += J.AMMO.map(a => s.gold >= J.ammoCost(s, a.id) ? 1 : 0).join('') + J.shrineOffers(s).map(o => s.gold >= J.shrineCost(s, o) ? 1 : 0).join('') + s.shrines.length;
+    if (tab === 'shop') nsig += J.AMMO.map(a => s.gold >= J.ammoCost(s, a.id) ? 1 : 0).join('') + J.shrineOffers(s).map(o => s.gold >= J.shrineCost(s, o) ? 1 : 0).join('') + s.shrines.length + '|' + (s.gold >= J.gbotCost(s) ? 1 : 0) + J.gbotLv(s);
     if (tab === 'jump') nsig += s.meta.sp + '|' + J.jumpPreview(s).n + '|' + Math.round(s.runRec * 100);
     if (nsig !== sig && !(tab === 'jump' && document.querySelector('.btn.jump.hold'))) {
       sig = nsig;
@@ -1400,11 +1460,12 @@
     if (bt.dataset.skin) { pickSkin(+bt.dataset.skin); return; }
     if (bt.dataset.buy) {
       const u = J.buy(s, bt.dataset.buy);
-      if (u) { s.st.ups++; sfx('buy'); toast('Gekauft: <b>' + esc(u.name) + '</b>'); computePreview(); save(); sig = ''; renderAll(); }
+      if (u) { buyFx(bt, 'up'); s.st.ups++; sfx('buy'); toast('Gekauft: <b>' + esc(u.name) + '</b>'); computePreview(); save(); sig = ''; renderAll(); }
     } else if (bt.hasAttribute('data-ageup')) doAgeUp();
     else if (bt.dataset.chal) startChallenge(bt.dataset.chal);
-    else if (bt.dataset.ammo) { if (J.buyAmmo(s, bt.dataset.ammo)) { const a = J.AMMO.find(x => x.id === bt.dataset.ammo); s.ammoSel = a.id; sfx('buy'); toast(a.icon + ' ' + J.AMMO_PACK + '× ' + esc(a.name) + ' gekauft und geladen'); save(); sig = ''; renderAll(); } }
-    else if (bt.dataset.shrine) { const o = J.buyShrine(s, +bt.dataset.shrine); if (o) { sfx('up'); toast('⛩️ Schrein aufgestellt: <b>' + esc(J.shrineText(o)) + '</b>'); computePreview(); save(); sig = ''; renderAll(); } }
+    else if (bt.dataset.ammo) { if (J.buyAmmo(s, bt.dataset.ammo)) { const a = J.AMMO.find(x => x.id === bt.dataset.ammo); buyFx(bt, 'ammo', a); s.ammoSel = a.id; sfx('buy'); toast(a.icon + ' ' + J.AMMO_PACK + '× ' + esc(a.name) + ' gekauft und geladen'); save(); sig = ''; renderAll(); } }
+    else if (bt.dataset.shrine) { const o = J.buyShrine(s, +bt.dataset.shrine); if (o) { buyFx(bt, 'star'); sfx('up'); toast('⛩️ Schrein aufgestellt: <b>' + esc(J.shrineText(o)) + '</b>'); computePreview(); save(); sig = ''; renderAll(); } }
+    else if (bt.hasAttribute('data-gbot')) { if (J.buyGBot(s)) { buyFx(bt, 'up'); sfx('up'); toast('🤖 Schuss-Bot ' + (s.gbot.lv > 1 ? 'Stufe ' + s.gbot.lv + ': schießt jetzt alle ' + fmtSec(J.gbotWait(s)) : 'gekauft! Ein-/Ausschalten mit 🤖 im Spielfeld')); save(); sig = ''; renderAll(); updateBotBtn(); } }
     else if (bt.hasAttribute('data-reroll')) { if (J.rerollShrines(s)) { sfx('click'); save(); sig = ''; renderAll(); } }
     else if (bt.dataset.ws) {
       if (J.wsBuy(s, bt.dataset.ws)) { const w = J.WORKSHOP.find(x => x.id === bt.dataset.ws); sfx('buy'); toast('💠 ' + esc(w.name) + ' ' + ROMAN[s.meta.upg[w.id]] ); computePreview(); spawnStars(); save(); sig = ''; renderAll(); updateResGrid(true); }
