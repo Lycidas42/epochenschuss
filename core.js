@@ -35,7 +35,7 @@
   const AGES = [
     { name: 'Steinzeit',      vis: 0, m: [0, 1], cannon: 'Steinschleuder',  flyer: 'Flugsaurier',    obstacles: ['Dornenhecke', 'Mammutzaun'],
       items: ['Elastische Sehne', 'Scharfkantiger Stein', 'Ruhige Hand', 'Hasenpfote'] },
-    { name: 'Jungsteinzeit',  vis: 0, m: [0, 1], cannon: 'Speerschleuder',  flyer: 'Wildgans',       obstacles: ['Steinkreis', 'Palisadendorf'],
+    { name: 'Jungsteinzeit',  vis: 0, gun: 9, m: [0, 1], cannon: 'Speerschleuder',  flyer: 'Wildgans',       obstacles: ['Steinkreis', 'Palisadendorf'],
       items: ['Sehnenbogen', 'Feuersteinspitze', 'Kerbholz', 'Glücksknochen'], neu: true },
     { name: 'Bronzezeit',     vis: 1, m: [1, 2], cannon: 'Wurfarm',         flyer: 'Kranich',        obstacles: ['Holzpalisade', 'Bronzetor'],
       items: ['Bronzefeder', 'Bronzekugel', 'Kerbe am Visier', 'Glücksamulett'] },
@@ -43,23 +43,24 @@
       items: ['Torsionsseile', 'Eisenbolzen', 'Zielstange', 'Rabenfeder'] },
     { name: 'Antike',         vis: 3, m: [3, 4], cannon: 'Onager',          flyer: 'Adler',          obstacles: ['Römisches Kastell', 'Aquädukt'],
       items: ['Gedrehte Taue', 'Granitkugel', 'Messlatte', 'Lorbeerkranz'] },
-    { name: 'Wikingerzeit',   vis: 2, m: [3, 4], cannon: 'Springald',       flyer: 'Seeadler',       obstacles: ['Wachturm', 'Langhaus'],
+    { name: 'Wikingerzeit',   vis: 2, gun: 10, m: [3, 4], cannon: 'Springald',       flyer: 'Seeadler',       obstacles: ['Wachturm', 'Langhaus'],
       items: ['Walrossleder', 'Runenstein', 'Sonnenstein', 'Thors Hammer'], neu: true },
     { name: 'Mittelalter',    vis: 4, m: [4, 5], cannon: 'Tribok',          flyer: 'Falke',          obstacles: ['Burgmauer', 'Bergfried'],
       items: ['Gegengewicht', 'Eisenkugel', 'Peilstab', 'Wappensiegel'] },
     { name: 'Renaissance',    vis: 5, m: [5, 6], cannon: 'Bronzekanone',    flyer: 'Heißluftballon', obstacles: ['Bastion', 'Sternfestung'],
       items: ['Feinpulver', 'Gusseisenkugel', 'Quadrant', 'Kaufmannssiegel'] },
-    { name: 'Seefahrerzeit',  vis: 5, m: [5, 6], cannon: 'Schiffskanone',   flyer: 'Albatros',       obstacles: ['Zitadelle', 'Hafenfestung'],
+    { name: 'Seefahrerzeit',  vis: 5, gun: 11, m: [5, 6], cannon: 'Schiffskanone',   flyer: 'Albatros',       obstacles: ['Zitadelle', 'Hafenfestung'],
       items: ['Doppelladung', 'Kettenkugel', 'Sextant', 'Schatzkarte'], neu: true },
     { name: 'Industrie',      vis: 6, m: [6, 7], cannon: 'Dampfgeschütz',   flyer: 'Zeppelin',       obstacles: ['Panzerzug', 'Fabrikschlot'],
       items: ['Hochdruckkessel', 'Stahlgranate', 'Fernrohr', 'Aktienpaket'] },
     { name: 'Moderne',        vis: 7, m: [7, 8], cannon: 'Haubitze',        flyer: 'Düsenjet',       obstacles: ['Betonbunker', 'Funkturm'],
       items: ['Treibladung', 'Panzerkern', 'Laserzielgerät', 'Sternenradar'] },
-    { name: 'Raumfahrtzeit',  vis: 7, m: [7, 8], cannon: 'Raketenwerfer',   flyer: 'Raumkapsel',     obstacles: ['Flakstellung', 'Startrampe'],
+    { name: 'Raumfahrtzeit',  vis: 7, gun: 12, m: [7, 8], cannon: 'Raketenwerfer',   flyer: 'Raumkapsel',     obstacles: ['Flakstellung', 'Startrampe'],
       items: ['Raketentreibstoff', 'Hitzeschild-Kern', 'Bahnrechner', 'Mondstein'], neu: true },
     { name: 'Zukunft',        vis: 8, m: [8, 9], cannon: 'Railgun',         flyer: 'Drohne',         obstacles: ['Energieschild', 'Orbitaltor'],
       items: ['Magnetspulen', 'Plasmakern', 'KI-Zielsystem', 'Quantenglück'] },
   ];
+  AGES.forEach(A => { if (A.gun == null) A.gun = A.vis; }); // gun: Kanone und Schütze (Runde 9: die vier neuen Zeitalter haben eigene, 9–12)
   // Alte Zeitalter-Nummern (bis v0.9.5, 9 Zeitalter) → neue Nummern
   const OLD_AGE = [0, 2, 3, 4, 6, 7, 9, 10, 12];
   const ageRangeOld = a => P.r0 * Math.pow(3.125, a); // Reichweite zu Beginn eines alten Zeitalters (für Challenge-Positionen)

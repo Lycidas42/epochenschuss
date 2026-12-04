@@ -4,7 +4,7 @@
   const J = window.JS;
   const $ = q => document.querySelector(q);
   const SAVE = 'jushoot-v2', SCORES = 'jushoot-scores';
-  const VERSION = '0.9.8'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
+  const VERSION = '0.9.9'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
   const G = 9.81e-3; // km/s²
 
   // ---------- Speichern ----------
@@ -49,6 +49,7 @@
   // Seit Runde 8 nur 2 Stufen je Linie: Kanonen-Optik zeigt Stufe 1 als 2 und Stufe 2 als 3 (golden)
   const VCUR = cur => { const o = {}; for (const k in cur) o[k] = [0, 2, 3][Math.min(2, cur[k] || 0)]; return o; };
   const VIS = a => J.AGES[Math.max(0, Math.min(J.AGES.length - 1, a))].vis; // Aussehen: eines der 9 gezeichneten Grund-Zeitalter
+  const GUN = a => J.AGES[Math.max(0, Math.min(J.AGES.length - 1, a))].gun; // Kanone und Schütze: 0–8 wie VIS, 9–12 eigene der neuen Zeitalter
   const view = {
     W: 0, H: 0, x0: 60, groundY: 200, scale: 1000, age: s.age, angle: s.angle, phase: 'idle', time: 0, dt: 0, cur: s.cur,
     playerX: 0, pose: 'idle', recoil: 0, flash: 0, ball: null, trail: [], stars: [], flyers: [], events: [], obstacles: [], parts: [], texts: [],
@@ -141,7 +142,7 @@
   function computePreview() {
     view.preview = [];
     if (phase === 'flight' || phase === 'land' || evOf('fog')) return;
-    const st = J.stats(s), v0 = vel(s.power), a = rad(s.angle), m = R.muzzle(VIS(s.age), s.angle, VCUR(s.cur)), sc = view.scale;
+    const st = J.stats(s), v0 = vel(s.power), a = rad(s.angle), m = R.muzzle(GUN(s.age), s.angle, VCUR(s.cur)), sc = view.scale;
     const x0 = m.x / sc, y0 = -m.y / sc, vx = v0 * Math.cos(a), vy = v0 * Math.sin(a);
     const T = (vy + Math.sqrt(vy * vy + 2 * G * Math.max(0, y0))) / G, tEnd = T * (dev.fullPreview ? 1 : chal ? st.chalPreview : st.preview); // nur das Anfangsstück, in Challenges kürzer
     const nP = dev.fullPreview ? 40 : 18;
@@ -302,6 +303,21 @@
     else view.upFx = { t: 0 };
   }
 
+  // Zündung (Runde 9, Nico: viel detaillierter): Mündungsfeuer, Rauchwolken, Funken bzw. Splitter/Plasma je Kanone, Staub am Boden
+  function fireFx(m, a) {
+    const g = GUN(s.age), mx = view.x0 + m.x, my = view.groundY + m.y, dx = Math.cos(a), dy = -Math.sin(a), P = view.parts, R0 = Math.random;
+    const powder = [5, 6, 7, 11].includes(g), plasma = g === 8, rocket = g === 12, mech = !powder && !plasma && !rocket;
+    view.muzzleFx = { t: 0, x: mx, y: my, a, kind: powder ? 'powder' : plasma ? 'plasma' : rocket ? 'rocket' : 'mech' };
+    const smoke = powder ? 'rgba(225,222,215,0.62)' : rocket ? 'rgba(235,235,235,0.6)' : plasma ? 'rgba(150,235,255,0.35)' : 'rgba(200,180,150,0.4)';
+    const nSm = powder || rocket ? 12 : 5;
+    for (let k = 0; k < nSm; k++) { const sp = 30 + R0() * 110, sx = dx * sp + (R0() - 0.5) * 50, sy = dy * sp + (R0() - 0.5) * 40 - 10; P.push({ x: mx + dx * 6, y: my + dy * 6, vx: sx, vy: sy, r: 4 + R0() * 7, life: 0.9 + R0() * 0.8, col: smoke, dust: true }); }
+    if (rocket) for (let k = 0; k < 10; k++) P.push({ x: view.x0 - 6, y: view.groundY - 30, vx: -dx * (60 + R0() * 120) + (R0() - 0.5) * 40, vy: -dy * (60 + R0() * 80) - 20 * R0(), r: 6 + R0() * 8, life: 1 + R0() * 0.6, col: 'rgba(235,235,235,0.55)', dust: true });
+    const nSp = powder ? 16 : plasma ? 18 : rocket ? 12 : 8;
+    for (let k = 0; k < nSp; k++) { const an = a + (R0() - 0.5) * 0.9, sp = 160 + R0() * 220; P.push({ x: mx, y: my, vx: Math.cos(an) * sp, vy: -Math.sin(an) * sp, r: mech ? 1.6 + R0() * 1.4 : 1.2 + R0() * 1.2, life: 0.3 + R0() * 0.35, col: plasma ? (k % 2 ? '#4be3ff' : '#ff7ad9') : mech ? (k % 2 ? '#8a6a3a' : '#c9a46a') : (k % 3 ? '#ffb347' : '#fff3b0'), spark: !mech }); }
+    for (let k = 0; k < 7; k++) { const sd = k % 2 ? 1 : -1; P.push({ x: view.x0 + sd * (8 + R0() * 14), y: view.groundY - 2, vx: sd * (40 + R0() * 70), vy: -10 - R0() * 30, r: 3 + R0() * 4, life: 0.7 + R0() * 0.4, col: 'rgba(160,140,110,0.45)', dust: true }); }
+    view.shake = Math.max(view.shake, powder || rocket ? 0.14 : 0.06);
+  }
+
   // ---------- Schuss-Ablauf ----------
   function onFire() {
     if (phase === 'idle') { view.lastLand = null; view.trail = []; sfx('click'); startAim(); }
@@ -327,7 +343,7 @@
     const a = rad(s.angle), v0 = vel(s.power, qq.q) * (ammo === 'pfeil' || ammo === 'riesen' ? Math.sqrt(0.85) : ammo === 'feder' ? Math.sqrt(1.4) : 1);
     const Rq = v0 * v0 / G;
     const tRef = 2 * v0 * Math.SQRT1_2 / G, tTarget = 1.7 + 0.45 * Math.log10(1 + Rq * 10);
-    const m = R.muzzle(VIS(s.age), s.angle, VCUR(s.cur)), sc = view.scale, wnd = evOf('wind');
+    const m = R.muzzle(GUN(s.age), s.angle, VCUR(s.cur)), sc = view.scale, wnd = evOf('wind');
     shot = { inChal: !!chal, ammo, pierced: [], bounces: 0, q: qq.q, crit: qq.crit, v0, ts: tRef / tTarget, starGold: 0, birdGold: 0, bonus: 0, blocked: null,
       predD: Rq * Math.sin(2 * a), predApex: Rq * Math.sin(a) ** 2 / 2,
       g: G * (evOf('heavy') ? 1.3 : 1) * (evOf('lowgrav') ? 0.72 : 1), wind: wnd ? wnd.wind : 0, drag: evOf('rain') ? 0.5 / tRef : 0 };
@@ -335,6 +351,7 @@
     if (ammo !== 'kugel') renderAmmoBar();
     view.trail = [[view.ball.x, view.ball.y]]; view.trailA = 1; view.preview = [];
     view.recoil = 1; view.flash = 1; view.pose = 'fire'; view.act = 1;
+    fireFx(m, a);
     if (qq.q >= 1) { // Treffer im grünen Bereich: kurzer Effekt an der Mündung
       const mx = view.x0 + m.x, my = view.groundY + m.y;
       view.goodFx = { t: 0, crit: qq.crit, x: mx, y: my };
@@ -740,7 +757,7 @@
     updateFarmBadge(dt);
     if (s.farm) { const acts = J.tickFarm(s, dt); if (acts.length && stageView === 'farm' && farmR) acts.forEach(a => { const pen = farmSub(); if (a.gold) { (pen === 'feld' ? farmR : animR).money('+' + J.fmtNum(a.gold) + ' Gold'); if (pen === 'feld') farmR.botAct(a.bot, -1, null); } else if (a.seeds && pen === 'feld') farmR.botAct(a.bot, -1, { text: '+' + a.seeds + ' Saatgut', col: '#e8d0ff' }); else if (a.pen) { if (a.pen === pen) { if (a.i >= 0) animR.botAct(a.bot, a.i, a.act, a.pen, J.animalOf(a.pen)); else animR.botBuy(a.bot, a.feed, a.pen); } } else if (a.i >= 0 && pen === 'feld') farmR.botAct(a.bot, a.i, a.act, a.crop, a.crop ? J.cropOf(a.crop).name : ''); }); }
     if (stageView === 'res') for (const id in got) { const i = J.MATS.findIndex(m => m.id === id); if (tiles[i]) tiles[i].pop(i, got[id], true); }
-    jumpPlayer(); view.act = Math.max(0, (view.act || 0) - dt * 2.2); if (view.pose === 'fire' && view.act <= 0) view.pose = 'idle';
+    jumpPlayer(); view.act = Math.max(0, (view.act || 0) - dt * 1.6); if (view.pose === 'fire' && view.act <= 0) view.pose = 'idle';
     if (phase === 'aim' && view.bar) { view.bar.t += dt * J.stats(s).barSpeed; const f = view.bar.t % 2; view.bar.pos = f < 1 ? f : 2 - f; }
     gbotStep(dt); view.botPress = Math.max(0, (view.botPress || 0) - dt * 2.5);
     if (chal && chal.targets) chal.targets.forEach(t => { if (t.kind === 'lift') { t.y = t.by + (t.hi - t.by) * (0.5 + 0.5 * Math.sin(view.time * 1.25 + t.ph)); return; } if (t.kind) return; if (!t.hit) { t.x = t.bx * (1 + (chal.pad ? chal.c.tmove || 0 : chal.c.move || 0) * Math.sin(view.time * 0.9 + t.ph)); if (chal.c.moveY) t.y = t.by * (1 + chal.c.moveY * Math.sin(view.time * 1.6 + t.ph * 2)); } });
@@ -773,6 +790,7 @@
     { const e = evOf('bird'); if (e && e.fly && !e.fly.hit) { const f = e.fly, w = view.time * 0.9 + f.ph; f.x = e.cx + Math.cos(w) * e.rad; f.y = e.cy + Math.sin(w) * e.rad * 0.6; f.vx = -Math.sin(w); } }
     if (phase !== 'flight' && phase !== 'land') view.flyers = birdFlyers();
     view.events.forEach(e => { if (e.pop) e.pop = Math.max(0, e.pop - dt * 1.2); if (e.snap) e.snap = Math.max(0, e.snap - dt * 0.8); if (e.flash) e.flash = Math.max(0, e.flash - dt * 1.5); if (e.spin) e.spin = Math.max(0, e.spin - dt); });
+    if (view.muzzleFx) { view.muzzleFx.t += dt; if (view.muzzleFx.t > 0.5) view.muzzleFx = null; }
     if (view.upFx) { view.upFx.t += rdt; if (view.upFx.t > 1.5) view.upFx = null; }
     if (view.ammoFx) { view.ammoFx.t += rdt; if (view.ammoFx.t > 1.3) view.ammoFx = null; }
     if (view.goodFx) { view.goodFx.t += rdt; if (view.goodFx.t > 0.8) view.goodFx = null; }
@@ -786,7 +804,7 @@
     view.parts = view.parts.filter(p => p.life > 0);
     view.texts.forEach(t => { t.y -= 26 * dt; t.life -= dt; });
     view.texts = view.texts.filter(t => t.life > 0);
-    const realAge = view.ageFx && view.ageFx.t < 1.1 ? view.ageFx.from : s.age; view.age = VIS(realAge); view.realAge = realAge; view.angle = s.angle; view.phase = phase; view.cur = VCUR(s.cur); view.dev = dev; view.skins = {}; [view.ageFx && view.ageFx.to, view.ageFx && view.ageFx.from, realAge].forEach(a => { if (a != null) view.skins[VIS(a)] = s.meta.skins[a] || 0; }); view.shrineK = [...new Set((s.shrines || []).map(x => x.k))]; { const L = shrineLay(view.chal && !view.chal.train ? 0 : view.shrineK.length), tx = view.x0b + L.space; view.shrineLay = L; if (Math.abs(view.x0 - tx) > 0.3) { view.x0 = Math.abs(view.x0 - tx) < 1 ? tx : view.x0 + (tx - view.x0) * Math.min(1, dt * 5); if (!view.rocket) view.playerX = shootX(); } } view.trainN = s.meta.train.n;
+    const realAge = view.ageFx && view.ageFx.t < 1.1 ? view.ageFx.from : s.age; view.age = VIS(realAge); view.gun = GUN(realAge); view.realAge = realAge; view.angle = s.angle; view.phase = phase; view.cur = VCUR(s.cur); view.dev = dev; view.skins = {}; [view.ageFx && view.ageFx.to, view.ageFx && view.ageFx.from, realAge].forEach(a => { if (a != null) view.skins[GUN(a)] = s.meta.skins[a] || 0; }); view.shrineK = [...new Set((s.shrines || []).map(x => x.k))]; { const L = shrineLay(view.chal && !view.chal.train ? 0 : view.shrineK.length), tx = view.x0b + L.space; view.shrineLay = L; if (Math.abs(view.x0 - tx) > 0.3) { view.x0 = Math.abs(view.x0 - tx) < 1 ? tx : view.x0 + (tx - view.x0) * Math.min(1, dt * 5); if (!view.rocket) view.playerX = shootX(); } } view.trainN = s.meta.train.n;
     if (dev.info) { const st = J.stats(s); view.info = [`${Math.round(fps)} fps · Zoom ×${zoom.toFixed(2)} · ${Math.round(view.scale)} px/km`, `Reichweite ${J.fmtKm(st.range)} · bei ${s.angle}°/${s.power} %: ${J.fmtKm(reachNow())}`, `Schaden ${J.fmtNum(st.dmg)} · Zone ${Math.round(st.zone * 100)} % · Vorschau ${Math.round(st.preview * 100)} %`, `Schüsse ${s.shots} · Ereignis ${view.events.map(e => e.type).join('+') || '–'}`]; } else view.info = null;
     if (onCanvas()) R.draw(view);
     if (stageView === 'res') drawResStage(dt);
@@ -889,7 +907,7 @@
     const cur = s.meta.skins[s.age] || 0;
     return `<div class="skins">${SKIN_NAMES.map((n, i) => `<button class="skin ${i === cur ? 'on' : ''}" data-skin="${i}"><canvas data-skinprev="${i}"></canvas><span>${n}</span></button>`).join('')}</div>`;
   }
-  function paintSkins(root) { (root || document).querySelectorAll('canvas[data-skinprev]').forEach(cv => R.previewPlayer(cv, VIS(s.age), +cv.dataset.skinprev)); }
+  function paintSkins(root) { (root || document).querySelectorAll('canvas[data-skinprev]').forEach(cv => R.previewPlayer(cv, GUN(s.age), +cv.dataset.skinprev)); }
   function pickSkin(i) {
     s.meta.skins[s.age] = i; save(); sfx('click');
     document.querySelectorAll('.skin').forEach(b => b.classList.toggle('on', +b.dataset.skin === i));

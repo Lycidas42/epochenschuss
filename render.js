@@ -1068,8 +1068,14 @@
       { top: '#33302e', trim: '#8f8a80', leg: '#1f1d1c', shoe: '#111', belt: '#c98a3e', hair: '#2b2b2b' },
       { top: '#5c6b3c', trim: '#3e4a28', leg: '#4a5530', shoe: '#222', belt: '#2f3320', hair: '#4a3020', camo: true },
       { top: '#e9eef7', trim: '#4be3ff', leg: '#c4ccd9', shoe: '#8a94a8', belt: '#3b3190', hair: '#2a2a40' },
+      // Runde 9 (Nico): eigene Schützen für die vier neuen Zeitalter
+      { top: '#d9c8a2', trim: '#a8452a', leg: '#7a5a3a', shoe: '#6b4a2a', belt: '#5a3a1f', hair: '#4a2c18', neo: true },      // 9 Jungsteinzeit: Leinenkittel mit Zickzack, Zahnkette
+      { top: '#8a3324', trim: '#e0b84a', leg: '#5c6878', shoe: '#4a3220', belt: '#3b2a1a', hair: '#c8913a', viking: true },  // 10 Wikinger: Umhang, Rundschild
+      { top: '#f4f1ea', trim: '#c0392b', leg: '#2a3a5c', shoe: '#1b1a19', belt: '#5a3a1f', hair: '#3b2414', stripes: true }, // 11 Seefahrer: Ringelhemd, Halstuch
+      { top: '#e8762c', trim: '#f4f4f4', leg: '#d9662a', shoe: '#ececec', belt: '#3a3f4a', hair: '#3b2a20', suit: true },    // 12 Raumfahrt: Overall mit Abzeichen
     ];
-    const ACTION = ['sling', 'rope', 'rope', 'rope', 'rope', 'torch', 'lever', 'rope', 'push'];
+    const BV = g => g < 9 ? g : [0, 2, 5, 7][g - 9]; // Grund-Optik (Landschaft, Munition, Gestell) zu einem Kanonen-Index
+    const ACTION = ['sling', 'rope', 'rope', 'rope', 'rope', 'torch', 'lever', 'rope', 'push', 'rope', 'rope', 'torch', 'push'];
     // Arm als zwei Glieder zur Zielhand (einfache Inverse Kinematik)
     function arm(sx, sy, hx, hy, col, w, bend) {
       const L = 8.5, dx = hx - sx, dy = hy - sy, d = Math.min(2 * L - 0.01, Math.hypot(dx, dy)), an = Math.atan2(dy, dx), k = Math.acos(d / (2 * L)) * (bend || 1);
@@ -1096,14 +1102,19 @@
       const cheer = pose === 'cheer', type = cheer ? 'cheer' : ACTION[age];
       // Bewegung: k = Zugstärke 0..1 (schnell ziehen, langsam zurück), aim = bereit machen
       const u = 1 - act, k = pose === 'fire' ? (u < 0.25 ? Math.sin(u / 0.25 * Math.PI / 2) : Math.max(0, 1 - (u - 0.25) / 0.75)) : 0;
-      const aim = pose === 'aim' ? 1 : 0, breathe = Math.sin(t * 2.2) * 0.6;
+      const aim = pose === 'aim' ? 1 : 0, breathe = Math.sin(t * (aim ? 5 : 2.2)) * 0.6;
+      // Runde 9 (Nico): detailliertere Zündbewegung. Beim Zielen in die Knie gehen und Hand zittert leicht,
+      // beim Schuss zusammenzucken (Augen zu), kleiner Hüpfer nach hinten durch den Rückstoß, freie Hand schützt das Gesicht
+      const blast = pose === 'fire' && u > 0.06 ? Math.max(0, 1 - Math.abs(u - 0.26) / 0.22) : 0, hop = pose === 'fire' ? Math.sin(Math.PI * Math.min(1, Math.max(0, (u - 0.08) / 0.4))) : 0;
+      const cr = aim * 2.2 + (pose === 'fire' ? 2.2 * Math.max(0, 1 - u / 0.5) : 0), trem = aim * Math.sin(t * 31) * 0.5;
       const push = type === 'push' || type === 'torch' || type === 'lever';
       const lean = push ? 0.05 * aim + 0.22 * k : -0.04 * aim - 0.2 * k + 0.06 * aim;
       const PS = v.big === false ? 1 : 1.18; // Schütze etwas größer (Nico)
-      c.save(); c.translate(x, gy); c.scale(PS, PS); if (kid) c.scale(0.8, 0.8);
+      c.save(); c.translate(x, gy); c.scale(PS, PS); if (kid) c.scale(0.8, 0.8); c.translate(-3 * hop, -2.2 * hop);
       // Werkzeug, das zur Zündung gehört (hinter der Figur)
       if (type === 'push') { // Konsole mit Knopf
-        c.fillStyle = '#2a2366'; rr(c, 13, -26, 12, 26, 3); c.fill(); c.fillStyle = '#3b3190'; rr(c, 10, -30, 18, 6, 2); c.fill();
+        const sp = age === 12; // Raumfahrt: Startpult in Weiß/Grau statt Neon
+        c.fillStyle = sp ? '#4a515c' : '#2a2366'; rr(c, 13, -26, 12, 26, 3); c.fill(); c.fillStyle = sp ? '#d9dde3' : '#3b3190'; rr(c, 10, -30, 18, 6, 2); c.fill();
         c.fillStyle = k > 0.2 ? '#ff7ad9' : '#e2473b'; c.beginPath(); c.ellipse(19, -31 + k * 2, 4, 2.4, 0, 0, TAU); c.fill();
         c.fillStyle = '#4be3ff'; c.fillRect(15, -20, 8, 2); c.fillStyle = Math.sin(t * 6) > 0 ? '#5ee07a' : '#2a6a3a'; c.fillRect(15, -15, 3, 3);
       }
@@ -1112,7 +1123,8 @@
       const legCol = O.leg, sw = Math.sin(t * 2) * 0.3;
       c.lineCap = 'round';
       const step = (push ? 3 * k : -3 * k) + (pose === 'walk' ? Math.sin(t * 12) * 4 : 0), step2 = pose === 'walk' ? -step * 2 : step * 0.5;
-      const legs = () => { c.beginPath(); c.moveTo(-3, -16); c.lineTo(-5 - step, -2); c.moveTo(3, -16); c.lineTo(5 + step2 + sw, -2); c.stroke(); };
+      const kb = cr * 1.3; // Knie beugen sich nach vorn
+      const legs = () => { c.beginPath(); c.moveTo(-3, -16 + cr); c.lineTo(-3 - step / 2 + kb, -9 + cr * 0.4); c.lineTo(-5 - step, -2); c.moveTo(3, -16 + cr); c.lineTo(4 + (step2 + sw) / 2 + kb, -9 + cr * 0.4); c.lineTo(5 + step2 + sw, -2); c.stroke(); };
       c.strokeStyle = 'rgba(30,20,15,0.45)'; c.lineWidth = 6.4; legs(); c.strokeStyle = legCol; c.lineWidth = 5; legs();
       c.strokeStyle = 'rgba(255,255,255,0.2)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-4.4, -15); c.lineTo(-6.2 - step, -3); c.stroke();
       c.strokeStyle = 'rgba(0,0,0,0.22)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(4.4, -15); c.lineTo(6.4 + step2 + sw, -3); c.stroke();
@@ -1120,11 +1132,16 @@
       if (O.shoe) { [[-9.5 - step, 7.5], [1.6 + step2, 8.5]].forEach(([sx0, sw0]) => { c.fillStyle = 'rgba(30,20,15,0.5)'; rr(c, sx0 - 0.6, -4.2, sw0 + 1.2, 5, 2.4); c.fill(); c.fillStyle = O.shoe; rr(c, sx0, -3.8, sw0, 4, 2); c.fill(); c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(sx0 + 0.5, -1, sw0 - 1, 1.2); c.fillStyle = 'rgba(255,255,255,0.28)'; c.fillRect(sx0 + 1.5, -3.2, sw0 * 0.45, 0.9); }); }
       else { c.fillStyle = 'rgba(120,70,40,0.35)'; [[-7 - step, -1.5], [6 + step2 + sw, -1.5]].forEach(([fx, fy]) => { c.beginPath(); c.ellipse(fx, fy, 3.4, 1.6, 0, 0, TAU); c.fill(); }); }
       // Oberkörper (lehnt sich beim Ziehen zurück bzw. beim Drücken nach vorn)
-      c.save(); c.translate(0, -16); c.rotate(lean); c.translate(0, 16 + breathe * 0.3);
+      c.save(); c.translate(0, -16 + cr); c.rotate(lean - 0.08 * blast); c.translate(0, 16 + breathe * 0.3);
       // Haare hinten (Frau: lang)
       if (fem && age !== 8) { c.fillStyle = O.hair; rr(c, -9, -50, 9, 22, 4); c.fill(); c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = 0.7; for (let q = 0; q < 3; q++) { c.beginPath(); c.moveTo(-7 + q * 2.2, -48); c.quadraticCurveTo(-8 + q * 2.2, -38, -6.5 + q * 2.2, -30); c.stroke(); } c.strokeStyle = 'rgba(30,20,15,0.4)'; c.lineWidth = 1; rr(c, -9, -50, 9, 22, 4); c.stroke(); }
+      if (O.viking) { // Rundschild auf dem Rücken
+        c.save(); c.translate(-10, -27); c.fillStyle = 'rgba(30,20,15,0.5)'; c.beginPath(); c.arc(0, 0, 10.6, 0, TAU); c.fill();
+        for (let q = 0; q < 4; q++) { c.fillStyle = q % 2 ? '#f0e6cc' : '#b8382a'; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 10, q * Math.PI / 2, (q + 1) * Math.PI / 2); c.fill(); }
+        c.strokeStyle = '#6b4a2a'; c.lineWidth = 1.6; c.beginPath(); c.arc(0, 0, 10, 0, TAU); c.stroke(); c.fillStyle = '#9aa0a8'; c.beginPath(); c.arc(0, 0, 3, 0, TAU); c.fill(); c.fillStyle = 'rgba(255,255,255,0.5)'; c.beginPath(); c.arc(-0.8, -0.8, 1, 0, TAU); c.fill(); c.restore();
+      }
       // Körper / Kleid
-      const dress = fem && age !== 7 && age !== 8;
+      const dress = fem && age !== 7 && age !== 8 && age !== 12;
       const torso = () => { if (dress) { c.beginPath(); c.moveTo(-8, -37); c.quadraticCurveTo(0, -38.5, 8, -37); c.lineTo(11, -12); c.quadraticCurveTo(0, -10.5, -11, -12); c.closePath(); } else rr(c, -9, -37, 18, 22, 6); };
       c.fillStyle = O.top; torso(); c.fill(); c.strokeStyle = 'rgba(30,20,15,0.45)'; c.lineWidth = 1.4; c.stroke();
       c.save(); torso(); c.clip();
@@ -1139,6 +1156,24 @@
       if (age === 5) { c.fillStyle = O.trim; [-6, 6].forEach(xx => { c.beginPath(); c.arc(xx, -35, 3.5, 0, TAU); c.fill(); }); c.fillStyle = '#fff'; c.beginPath(); c.ellipse(0, -37, 6, 2, 0, 0, TAU); c.fill(); }
       if (age === 6) { c.fillStyle = '#5a4a40'; c.fillRect(-1, -36, 2, 20); c.fillStyle = O.trim; [-30, -25, -20].forEach(yy => { c.beginPath(); c.arc(3, yy, 1, 0, TAU); c.fill(); }); if (fem) { c.fillStyle = '#e8e0d0'; rr(c, -5, -28, 10, 15, 2); c.fill(); } }
       if (O.camo) { c.fillStyle = '#3e4a28'; [[-5, -31, 4], [3, -24, 3.5], [-2, -20, 3]].forEach(([a, b, r]) => { c.beginPath(); c.ellipse(a, b, r, r * 0.6, 0.5, 0, TAU); c.fill(); }); c.fillStyle = '#2f3320'; c.fillRect(-7, -32, 4, 5); c.fillRect(3, -32, 4, 5); }
+      if (O.neo) { // Zickzack-Borte, Zahnkette
+        c.strokeStyle = O.trim; c.lineWidth = 1.4; c.beginPath(); for (let q = 0; q <= 8; q++) c.lineTo(-8 + q * 2, -27 + (q % 2) * 2.4); c.stroke(); c.beginPath(); for (let q = 0; q <= 8; q++) c.lineTo(-8 + q * 2, -23 + (q % 2) * 2.4); c.stroke();
+        c.strokeStyle = '#6b4a2a'; c.lineWidth = 0.7; c.beginPath(); c.arc(0, -38, 5.5, 0.35, Math.PI - 0.35); c.stroke(); c.fillStyle = '#f4ecd6'; [-3.5, 0, 3.5].forEach((xx, q) => { c.beginPath(); c.moveTo(xx - 1, -33.6 + Math.abs(xx) * -0.3); c.lineTo(xx, -30.5 + (q === 1 ? 0.8 : 0)); c.lineTo(xx + 1, -33.6 + Math.abs(xx) * -0.3); c.fill(); });
+      }
+      if (O.viking) { // Umhang über der Schulter, Fibel, geflochtene Borte am Saum
+        c.fillStyle = '#2f4f7a'; c.beginPath(); c.moveTo(-9, -37); c.lineTo(-1, -37); c.lineTo(-11, -14); c.lineTo(-12, -30); c.closePath(); c.fill(); c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = 0.8; c.stroke();
+        c.fillStyle = '#e0b84a'; c.beginPath(); c.arc(-2, -35, 2.2, 0, TAU); c.fill(); c.fillStyle = '#9a6a1a'; c.beginPath(); c.arc(-2, -35, 0.9, 0, TAU); c.fill();
+        c.strokeStyle = O.trim; c.lineWidth = 1.2; c.beginPath(); for (let q = 0; q <= 9; q++) c.lineTo(-8 + q * 1.8, -16.5 + (q % 2) * 1.2); c.stroke();
+      }
+      if (O.stripes) { // Ringelhemd, rotes Halstuch
+        c.save(); torso(); c.clip(); c.fillStyle = '#2a3a6c'; for (let yy = -35; yy < -14; yy += 4) c.fillRect(-12, yy, 24, 1.8); c.restore();
+        c.fillStyle = O.trim; c.beginPath(); c.moveTo(-5, -37); c.lineTo(5, -37); c.lineTo(1, -30); c.closePath(); c.fill(); c.beginPath(); c.moveTo(0, -33); c.lineTo(-2, -27); c.lineTo(1.5, -28); c.closePath(); c.fill();
+      }
+      if (O.suit) { // Overall: Reißverschluss, Abzeichen, Namensschild, Reflexstreifen
+        c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(0.5, -36); c.lineTo(0.5, -16); c.stroke();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(-4.5, -29, 3.3, 0, TAU); c.fill(); c.fillStyle = '#2a4a9a'; c.beginPath(); c.arc(-4.5, -29, 2.5, 0, TAU); c.fill(); star(-4.5, -29, 1.4, 0, '#fff');
+        c.fillStyle = '#f4f4f4'; c.fillRect(2.5, -31, 5, 2); c.fillStyle = 'rgba(255,255,255,0.75)'; c.fillRect(-9, -22, 18, 1.4);
+      }
       if (age === 8) { c.fillStyle = O.trim; c.fillRect(-4, -31, 8, 3); c.fillStyle = 'rgba(75,227,255,0.5)'; c.fillRect(-8, -22, 16, 1.5); c.fillStyle = '#3b3190'; rr(c, -12, -36, 5, 16, 2); c.fill(); }
       if (O.belt) { c.fillStyle = O.belt; c.fillRect(-9, -19, 18, 2.6); c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(-9, -16.9, 18, 0.6); c.fillStyle = '#e8c15a'; rr(c, 1.5, -19.6, 4, 3.8, 0.8); c.fill(); c.fillStyle = O.belt; c.fillRect(2.6, -18.6, 1.8, 1.8); c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(1.9, -19.3, 1, 0.8); }
       // Ausschnitt mit Besatz und Schulternaht
@@ -1156,13 +1191,16 @@
       c.strokeStyle = 'rgba(150,80,50,0.5)'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(hr + 0.8, hy + 0.9); c.quadraticCurveTo(hr - 0.4, hy + 1.6, hr - 1, hy + 1.2); c.stroke();
       c.fillStyle = skinCol; c.beginPath(); c.ellipse(-2.4, hy + 1, 2, 2.6, 0, 0, TAU); c.fill(); c.fillStyle = 'rgba(160,90,60,0.55)'; c.beginPath(); c.ellipse(-2.2, hy + 1.1, 1, 1.5, 0, 0, TAU); c.fill(); // Ohr
       c.fillStyle = 'rgba(255,110,110,0.22)'; c.beginPath(); c.arc(3.6, hy + 2.2, 2, 0, TAU); c.fill();
-      const blink = (t * 0.27 + age * 0.13) % 1 < 0.03;
-      if (blink) { c.strokeStyle = '#2a1a10'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(2, hy - 1); c.lineTo(5, hy - 1); c.stroke(); }
+      const blink = (t * 0.27 + age * 0.13) % 1 < 0.03 || blast > 0.45;
+      if (blink && blast > 0.45) { c.strokeStyle = '#2a1a10'; c.lineWidth = 1; c.beginPath(); c.moveTo(2, hy - 2.2); c.lineTo(4, hy - 0.8); c.lineTo(5.6, hy - 2.2); c.stroke(); } // zusammengekniffen
+      else if (blink) { c.strokeStyle = '#2a1a10'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(2, hy - 1); c.lineTo(5, hy - 1); c.stroke(); }
       else { c.fillStyle = '#fff'; c.beginPath(); c.ellipse(3.6, hy - 1.1, 1.8, 2.1, 0, 0, TAU); c.fill(); c.fillStyle = age === 8 ? '#2f8fb8' : '#5a3a1f'; c.beginPath(); c.arc(4.2 + 0.4 * k, hy - 0.9, 1.25, 0, TAU); c.fill(); c.fillStyle = '#111'; c.beginPath(); c.arc(4.4 + 0.4 * k, hy - 0.9, 0.65, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(3.8, hy - 1.7, 0.45, 0, TAU); c.fill(); }
       c.strokeStyle = 'rgba(60,30,10,0.85)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(1.5, hy - 3.8); c.quadraticCurveTo(3.4, hy - 4.8 + k * 0.6, 5.4, hy - 4.2 + k * 0.8); c.stroke();
       c.strokeStyle = '#8a3a2a'; c.beginPath(); if (k > 0.3) c.arc(4, hy + 3.2, 1.6, 0, TAU); else c.arc(3.5, hy + 2.2, 2, 0.2, Math.PI - 0.6); c.stroke();
       if (fem) { c.fillStyle = 'rgba(255,120,120,0.35)'; c.beginPath(); c.arc(4, hy + 1.5, 1.8, 0, TAU); c.fill(); c.strokeStyle = '#222'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(4, hy - 2); c.lineTo(5.6, hy - 2.8); c.stroke(); }
-      if (!fem && !kid && [0, 2, 4].includes(age)) { c.fillStyle = O.hair; c.beginPath(); c.moveTo(-3, hy + 2); c.quadraticCurveTo(2, hy + 11, 7, hy + 3); c.lineTo(6, hy + 1); c.quadraticCurveTo(2, hy + 5, -2, hy + 1); c.fill(); }
+      if (!fem && !kid && age === 10) { c.fillStyle = O.hair; c.beginPath(); c.moveTo(-3, hy + 1); c.quadraticCurveTo(1, hy + 15, 7.5, hy + 3); c.lineTo(6, hy + 1); c.quadraticCurveTo(2, hy + 5, -2, hy + 1); c.fill(); c.strokeStyle = '#e0b84a'; c.lineWidth = 1; c.beginPath(); c.moveTo(2, hy + 9); c.lineTo(4, hy + 8.4); c.stroke(); } // Flechtbart
+      if (!fem && !kid && age === 11) { c.strokeStyle = O.hair; c.lineWidth = 1.4; c.beginPath(); c.moveTo(2.4, hy + 2.6); c.quadraticCurveTo(4.5, hy + 1.6, 7, hy + 3); c.stroke(); } // Schnurrbart
+      if (!fem && !kid && [0, 2, 4, 9].includes(age)) { c.fillStyle = O.hair; c.beginPath(); c.moveTo(-3, hy + 2); c.quadraticCurveTo(2, hy + 11, 7, hy + 3); c.lineTo(6, hy + 1); c.quadraticCurveTo(2, hy + 5, -2, hy + 1); c.fill(); }
       // Haare vorne / Kopfbedeckung mit feiner Kontur
       c.save(); c.shadowColor = 'rgba(20,10,5,0.6)'; c.shadowBlur = 1.8; hat(age, hy, O, fem, kid); c.restore();
       c.save(); c.beginPath(); c.arc(0, hy, hr + 3, Math.PI * 1.1, Math.PI * 1.6); c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 1.2; c.stroke(); c.restore(); // Glanz auf Haar/Helm
@@ -1175,7 +1213,7 @@
       }
       c.restore();
       // Arme: hinterer Arm hält mit, vorderer zieht/drückt
-      const sx = 3 + Math.sin(lean) * 16, sy = -31 + (1 - Math.cos(lean)) * 16;
+      const sx = 3 + Math.sin(lean) * 16, sy = -31 + (1 - Math.cos(lean)) * 16 + cr;
       let hx = 12, hy2 = -22, tool = null;
       if (cheer) { hx = 14 + Math.sin(t * 8) * 3; hy2 = -62 + Math.cos(t * 8) * 2; }
       else if (type === 'sling') { hx = 18 + 2 * aim - 6 * k; hy2 = -36 - 3 * aim - 4 * k; }
@@ -1183,16 +1221,17 @@
       else if (type === 'torch') { hx = 10 + 4 * aim + 8 * k; hy2 = -28 + 2 * k; tool = 'torch'; }
       else if (type === 'lever') { const la = -0.3 + 0.9 * k; hx = 17 + Math.sin(la) * 26; hy2 = -6 - Math.cos(la) * 26; tool = 'lever'; }
       else { hx = 18 + 1 * aim; hy2 = -36 + 5 * k - 3 * aim * (1 - k); }
+      if (!cheer) { hx += trem; hy2 += trem * 0.6 + cr; }
       if (tool === 'lever') { const la = -0.3 + 0.9 * k; c.strokeStyle = '#8f8a80'; c.lineWidth = 3; c.beginPath(); c.moveTo(17, -6); c.lineTo(17 + Math.sin(la) * 28, -6 - Math.cos(la) * 28); c.stroke(); c.fillStyle = '#c0392b'; c.beginPath(); c.arc(17 + Math.sin(la) * 28, -6 - Math.cos(la) * 28, 3, 0, TAU); c.fill(); }
       if (tool === 'rope') { // Zugleine zur Kanone
         c.strokeStyle = '#d9c9a0'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(hx, hy2); const tx = 24, ty = -12; c.quadraticCurveTo((hx + tx) / 2, Math.max(hy2, ty) + 6 * (1 - k) * (1 - aim), tx, ty); c.stroke();
       }
       const sleeve = age === 8 ? O.top : age === 0 || age === 3 ? skinCol : O.top;
-      const handCol = age === 8 ? '#c4ccd9' : skinCol;
-      if (cheer) { const [bx, by] = arm(sx - 6, sy, -12 - Math.sin(t * 8 + 1) * 3, -62 + Math.cos(t * 8 + 1) * 2, sleeve, 4, 1); hand(bx, by, handCol, age === 8); }
-      else { const [bx, by] = arm(sx - 3, sy, hx - 4, hy2 + 2, sleeve, 4, -1); hand(bx, by, handCol, age === 8); }
+      const glove = age === 8 || age === 12, handCol = age === 8 ? '#c4ccd9' : age === 12 ? '#ececec' : skinCol;
+      if (cheer) { const [bx, by] = arm(sx - 6, sy, -12 - Math.sin(t * 8 + 1) * 3, -62 + Math.cos(t * 8 + 1) * 2, sleeve, 4, 1); hand(bx, by, handCol, glove); }
+      else { const fl = (type === 'torch' || type === 'push' || type === 'lever') ? Math.min(1, blast * 1.6) : 0, bhx = (hx - 4) * (1 - fl) + 7 * fl, bhy = (hy2 + 2) * (1 - fl) + (-50 + cr) * fl; const [bx, by] = arm(sx - 3, sy, bhx, bhy, sleeve, 4, -1); hand(bx, by, handCol, glove); }
       const [ax, ay] = arm(sx, sy, hx, hy2, sleeve, 4, -1);
-      hand(ax, ay, handCol, age === 8);
+      hand(ax, ay, handCol, glove);
       if (tool === 'torch') { // Luntenstock mit glühender Spitze
         c.strokeStyle = '#6b4423'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(ax - 4, ay + 4); c.lineTo(ax + 12, ay - 6); c.stroke();
         const fl = 0.7 + 0.3 * Math.sin(t * 25); c.fillStyle = `rgba(255,160,40,${fl})`; c.beginPath(); c.arc(ax + 13, ay - 7, 3 + k * 2, 0, TAU); c.fill(); c.fillStyle = '#fff3b0'; c.beginPath(); c.arc(ax + 13, ay - 7, 1.4, 0, TAU); c.fill();
@@ -1246,14 +1285,37 @@
           if (fem) { c.fillStyle = O.hair; c.beginPath(); c.arc(-3, y - 4, 4, 0, TAU); c.fill(); }
           c.fillStyle = '#ff5ad9'; c.beginPath(); c.arc(-1, y - 9, 1.5, 0, TAU); c.fill(); c.strokeStyle = '#c4ccd9'; c.lineWidth = 1; c.beginPath(); c.moveTo(-1, y - 9); c.lineTo(-3, y - 15); c.stroke();
           break;
+        case 9: // Jungsteinzeit: Lederstirnband mit Feder, Frau mit Dutt und Knochennadel
+          c.fillStyle = O.hair; c.beginPath(); c.arc(0, y, 8.7, Math.PI * 0.98, Math.PI * 2.02); c.fill();
+          if (fem) { c.beginPath(); c.arc(-7, y - 5, 4.2, 0, TAU); c.fill(); c.strokeStyle = '#f4ecd6'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-12, y - 8); c.lineTo(-3, y - 3); c.stroke(); }
+          else if (kid) { for (let q = 0; q < 4; q++) { c.beginPath(); c.moveTo(-7 + q * 4, y - 6); c.lineTo(-6 + q * 4, y - 10 - (q % 2)); c.lineTo(-3 + q * 4, y - 6); c.fill(); } }
+          else { c.fillRect(-9, y, 3.5, 8); }
+          c.fillStyle = '#8a5a32'; c.fillRect(-8.6, y - 3, 17.2, 2.4); c.fillStyle = O.trim; c.fillRect(-2, y - 3, 2, 2.4);
+          if (!fem) { c.save(); c.translate(-6, y - 3); c.rotate(-0.5); c.fillStyle = '#f4f1e8'; c.beginPath(); c.ellipse(0, -6, 1.8, 6, 0, 0, TAU); c.fill(); c.fillStyle = '#3b2b1a'; c.fillRect(-1.8, -11, 3.6, 2); c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -12); c.stroke(); c.restore(); }
+          break;
+        case 10: // Wikinger: Nasalhelm, Frau mit blonden Zöpfen und Stirnband, Kind mit Wollmütze
+          if (fem) { c.fillStyle = O.hair; c.beginPath(); c.arc(0, y, 8.8, Math.PI, 0); c.fill(); c.strokeStyle = O.hair; c.lineWidth = 3.2; c.beginPath(); c.moveTo(-6, y + 1); c.quadraticCurveTo(-9, y + 10, -7, y + 19); c.stroke(); c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 0.6; for (let q = 0; q < 5; q++) { c.beginPath(); c.moveTo(-9, y + 4 + q * 3); c.lineTo(-6, y + 6 + q * 3); c.stroke(); } c.fillStyle = '#2f4f7a'; c.fillRect(-8.6, y - 3, 17.2, 2.2); c.fillStyle = O.trim; [-5, 0, 5].forEach(xx => c.fillRect(xx - 0.6, y - 2.8, 1.2, 1.8)); }
+          else if (kid) { c.fillStyle = '#b8382a'; c.beginPath(); c.arc(0, y - 1, 9, Math.PI, 0); c.fill(); c.fillStyle = '#f0e6cc'; c.fillRect(-9, y - 2, 18, 2.5); c.beginPath(); c.arc(0, y - 10, 2.2, 0, TAU); c.fill(); }
+          else { c.fillStyle = '#7d838c'; c.beginPath(); c.moveTo(-9.4, y + 1); c.quadraticCurveTo(-9, y - 12, 0, y - 14); c.quadraticCurveTo(9, y - 12, 9.4, y + 1); c.closePath(); c.fill(); c.fillStyle = '#5d636c'; c.fillRect(-9.4, y - 1, 18.8, 2.6); c.fillRect(-0.8, y - 13, 1.6, 12); c.fillRect(5, y - 1, 2.2, 7); c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.ellipse(-3.5, y - 8, 1.6, 4, 0.4, 0, TAU); c.fill(); }
+          break;
+        case 11: // Seefahrer: Dreispitz mit Goldborte, Frau mit rotem Kopftuch, Kind mit Matrosenmütze
+          if (fem) { c.fillStyle = O.hair; c.beginPath(); c.arc(-6, y + 4, 4, 0, TAU); c.fill(); c.fillStyle = O.trim; c.beginPath(); c.arc(0, y - 1, 9, Math.PI, 0); c.fill(); c.beginPath(); c.moveTo(-8, y - 1); c.lineTo(-14, y + 3); c.lineTo(-12, y - 3); c.fill(); c.fillStyle = 'rgba(255,255,255,0.6)'; [-4, 0, 4].forEach(xx => { c.beginPath(); c.arc(xx, y - 4, 0.9, 0, TAU); c.fill(); }); }
+          else if (kid) { c.fillStyle = '#fff'; c.beginPath(); c.ellipse(0, y - 4, 9.5, 3.6, 0, 0, TAU); c.fill(); c.fillStyle = '#2a3a6c'; c.fillRect(-8, y - 3, 16, 2.4); c.fillStyle = '#c0392b'; c.beginPath(); c.arc(0, y - 7.6, 1.6, 0, TAU); c.fill(); }
+          else { c.fillStyle = '#1e1a18'; c.beginPath(); c.moveTo(-13, y - 2); c.quadraticCurveTo(0, y - 18, 13, y - 2); c.quadraticCurveTo(0, y - 6, -13, y - 2); c.fill(); c.strokeStyle = '#e0b84a'; c.lineWidth = 1; c.beginPath(); c.moveTo(-12.4, y - 2.4); c.quadraticCurveTo(0, y - 16.6, 12.4, y - 2.4); c.stroke(); c.fillStyle = '#e0b84a'; c.beginPath(); c.arc(4, y - 9, 1.4, 0, TAU); c.fill(); c.fillStyle = O.hair; c.fillRect(-9, y + 1, 3, 5); }
+          break;
+        case 12: // Raumfahrt: weißer Helm mit Goldvisier, Frau mit Headset, Kind mit Schirmmütze
+          if (fem) { c.fillStyle = O.hair; c.beginPath(); c.arc(0, y, 8.8, Math.PI, 0); c.fill(); c.beginPath(); c.arc(-7, y + 3, 4.2, 0, TAU); c.fill(); c.strokeStyle = '#3a3f4a'; c.lineWidth = 1.6; c.beginPath(); c.arc(0, y + 1, 9.2, Math.PI * 1.05, Math.PI * 1.95); c.stroke(); c.fillStyle = '#3a3f4a'; c.beginPath(); c.arc(-1, y + 2, 2.6, 0, TAU); c.fill(); c.strokeStyle = '#3a3f4a'; c.lineWidth = 1; c.beginPath(); c.moveTo(-1, y + 3); c.quadraticCurveTo(2, y + 9, 6, y + 7.5); c.stroke(); c.fillStyle = '#e8762c'; c.beginPath(); c.arc(6, y + 7.5, 1.2, 0, TAU); c.fill(); }
+          else if (kid) { c.fillStyle = '#e8762c'; c.beginPath(); c.arc(0, y - 1, 9, Math.PI, 0); c.fill(); c.fillRect(0, y - 2.4, 12, 2.6); c.fillStyle = '#fff'; c.beginPath(); c.arc(-1, y - 5, 2.2, 0, TAU); c.fill(); star(-1, y - 5, 1.3, 0, '#2a4a9a'); }
+          else { c.fillStyle = '#f2f4f7'; c.beginPath(); c.arc(0, y + 1, 11, Math.PI * 0.92, Math.PI * 2.08); c.fill(); c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 0.8; c.stroke(); const vg = c.createLinearGradient(0, y - 6, 10, y + 6); vg.addColorStop(0, '#ffe7a0'); vg.addColorStop(1, '#c98a1e'); c.fillStyle = vg; c.beginPath(); c.ellipse(4.5, y + 0.5, 6, 5, 0, -1.6, 1.6); c.fill(); c.fillStyle = 'rgba(255,255,255,0.6)'; c.beginPath(); c.ellipse(5.5, y - 2.4, 1.6, 0.8, -0.3, 0, TAU); c.fill(); c.fillStyle = '#e8762c'; c.fillRect(-10, y - 1, 3, 4); }
+          break;
       }
     }
     // Vorschau für die Skin-Auswahl (eigenes Canvas)
     function previewPlayer(cv, age, skin) {
       const keep = c, d = 2; cv.width = 84 * d; cv.height = 96 * d;
       c = cv.getContext('2d'); c.setTransform(d * 1.45, 0, 0, d * 1.45, 0, 0);
-      const g = c.createLinearGradient(0, 0, 0, 66); g.addColorStop(0, THEME[age].sky[0]); g.addColorStop(1, THEME[age].sky[1]); c.fillStyle = g; c.fillRect(0, 0, 58, 66);
-      c.fillStyle = THEME[age].ground; c.fillRect(0, 58, 58, 8);
+      const g = c.createLinearGradient(0, 0, 0, 66); g.addColorStop(0, THEME[BV(age)].sky[0]); g.addColorStop(1, THEME[BV(age)].sky[1]); c.fillStyle = g; c.fillRect(0, 0, 58, 66);
+      c.fillStyle = THEME[BV(age)].ground; c.fillRect(0, 58, 58, 8);
       drawPlayer({ time: 0, big: false }, 26, 58, age, 0.3, 'idle', skin, 0);
       c = keep;
     }
@@ -1261,7 +1323,7 @@
     // ---------- Kanone je Zeitalter: jedes Upgrade verändert sie sichtbar ----------
     // Schusskraft → längeres, dickeres Rohr aus edlerem Material · Wucht → andere Munition (Stapel neben der Kanone)
     // alle 4 Upgrades → neues Gestell (Holzpodest, Dreibein, goldene Drehscheibe)
-    const MUZ = [[0, -38, 0], [0, -16, 34], [0, -22, 40], [0, -18, 38], [0, -46, 42], [0, -16, 42], [0, -18, 46], [0, -16, 56], [0, -18, 58]];
+    const MUZ = [[0, -38, 0], [0, -16, 34], [0, -22, 40], [0, -18, 38], [0, -46, 42], [0, -16, 42], [0, -18, 46], [0, -16, 56], [0, -18, 58], [0, -20, 44], [0, -24, 48], [0, -18, 50], [0, -22, 60]];
     const LIFT = [0, 5, 9, 12];
     const curOf = cur => cur || { kraft: 0, wucht: 0, ziel: 0, gluck: 0 };
     const standTier = cur => { cur = curOf(cur); return Math.min(3, Math.floor((cur.kraft + cur.wucht + cur.ziel + cur.gluck) / 4)); };
@@ -1294,13 +1356,14 @@
       cur = curOf(cur);
       const a = -ang * Math.PI / 180, kf = lenF(cur), wf = 1 + 0.1 * cur.kraft, tier = standTier(cur), mat = BAR_MAT[cur.kraft];
       c.save(); c.translate(x, gy);
-      drawAmmoPile(age, cur.wucht, v.time);
-      drawStand(age, tier, v.time);
+      drawAmmoPile(BV(age), cur.wucht, v.time);
+      if (recoil > 0) { const kk = recoil * recoil; c.translate(-kk * 3.5, 0); c.rotate(-kk * 0.05 * (age === 0 ? 0.3 : 1)); } // ganze Kanone ruckt zurück und kippt leicht
+      drawStand(BV(age), tier, v.time);
       c.translate(0, -LIFT[tier]);
       const barrel = (len, wid, col, pivotY, tip) => {
         len *= kf; wid *= wf;
         c.save(); c.translate(0, pivotY); c.rotate(a); c.translate(-recoil * 6, 0);
-        c.fillStyle = mat && age >= 5 ? mat[0] : col; rr(c, -8, -wid / 2, len, wid, wid / 2.5); c.fill();
+        c.fillStyle = mat && BV(age) >= 5 && age !== 9 ? mat[0] : col; rr(c, -8, -wid / 2, len, wid, wid / 2.5); c.fill();
         c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(-4, -wid / 2 + 1.5, len - 10, Math.max(1, wid * 0.15));
         if (tip) { c.fillStyle = cur.kraft >= 3 ? '#ffd23f' : tip; c.fillRect(len - 12, -wid / 2 - 1, 5, wid + 2); }
         if (mat) for (let k = 0; k < cur.kraft; k++) { c.fillStyle = mat[1]; c.fillRect(len * (0.18 + k * 0.2), -wid / 2 - 1.5, 3, wid + 3); }
@@ -1353,6 +1416,61 @@
           c.fillStyle = '#4a5530'; c.beginPath(); c.moveTo(-26, 0); c.lineTo(-4, -14); c.lineTo(24, 0); c.fill();
           barrel(62, 10, '#56633a', -16, '#3e4a28'); c.fillStyle = '#3e4a28'; c.fillRect(-4, -28, 6, 20); wheel(0, 10, '#222');
           break;
+        // ---------- Runde 9 (Nico): eigene Kanonen der vier neuen Zeitalter ----------
+        case 9: { // Speerschleuder: gebundenes Stangendreieck, gebogener Ast als Bogen, Speer mit Feuersteinspitze
+          c.strokeStyle = '#6b4a2a'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(-16, 0); c.lineTo(2, -24); c.moveTo(16, 0); c.lineTo(-2, -24); c.stroke();
+          c.strokeStyle = '#c9a46a'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-3, -22); c.lineTo(3, -19); c.moveTo(-3, -19); c.lineTo(3, -22); c.stroke();
+          c.fillStyle = '#8c8c86'; [[-17, 3.5], [17, 3]].forEach(([xx, r]) => { c.beginPath(); c.ellipse(xx, -2, r + 1, r, 0, 0, TAU); c.fill(); });
+          barrel(42, 5, '#8a6a3a', -20, null);
+          c.save(); c.translate(0, -20); c.rotate(a); c.translate(-recoil * 6, 0);
+          const L = 42 * kf, bw = 15 + cur.kraft * 2;
+          c.strokeStyle = '#5a3a1f'; c.lineWidth = 3 + cur.kraft * 0.5; c.beginPath(); c.moveTo(L * 0.45, -bw); c.quadraticCurveTo(L * 0.62, 0, L * 0.45, bw); c.stroke();
+          c.strokeStyle = '#e8dcc0'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(L * 0.45, -bw); c.lineTo(-2 + recoil * 4, 0); c.lineTo(L * 0.45, bw); c.stroke();
+          if (recoil < 0.3) { c.strokeStyle = '#a07a48'; c.lineWidth = 2; c.beginPath(); c.moveTo(-4, 0); c.lineTo(L + 4, 0); c.stroke();
+            c.fillStyle = '#5d5f66'; c.beginPath(); c.moveTo(L + 3, -3); c.lineTo(L + 12, 0); c.lineTo(L + 3, 3); c.closePath(); c.fill(); c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.moveTo(L + 4, -1.6); c.lineTo(L + 9, -0.2); c.lineTo(L + 4, 0); c.fill();
+            c.fillStyle = cur.kraft >= 3 ? '#ffd23f' : '#c0392b'; [-1, 1].forEach(sg => { c.beginPath(); c.moveTo(-4, 0); c.lineTo(-10, sg * 4); c.lineTo(2, sg * 1); c.closePath(); c.fill(); }); }
+          c.restore(); break;
+        }
+        case 10: { // Springald: Kufenschlitten, Holzkasten mit Eisenecken, zwei Torsionsarme, Drachenkopf
+          c.fillStyle = '#4a2e14'; c.beginPath(); c.moveTo(-26, -3); c.lineTo(20, -3); c.quadraticCurveTo(28, -3, 28, -9); c.lineTo(25, -9); c.quadraticCurveTo(24, -6, 20, -6); c.lineTo(-26, -6); c.closePath(); c.fill();
+          c.fillStyle = '#7a5230'; rr(c, -16, -28, 28, 22, 2); c.fill(); c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 1; [-21, -14].forEach(yy => { c.beginPath(); c.moveTo(-16, yy); c.lineTo(12, yy); c.stroke(); });
+          c.fillStyle = '#5d636c'; [[-16, -28], [8, -28], [-16, -10], [8, -10]].forEach(([xx, yy]) => c.fillRect(xx, yy, 4, 4));
+          c.save(); c.translate(15, -24); c.fillStyle = '#6b4423'; c.fillRect(-2, 0, 4, 18); c.beginPath(); c.moveTo(-3, 2); c.quadraticCurveTo(-4, -10, 4, -12); c.lineTo(11, -9); c.lineTo(5, -6); c.lineTo(8, -3); c.lineTo(2, -3); c.lineTo(2, 2); c.closePath(); c.fill();
+          c.fillStyle = '#e0b84a'; c.beginPath(); c.arc(3, -8, 1.2, 0, TAU); c.fill(); c.strokeStyle = '#3b2414'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(-1, -9); c.lineTo(-5, -14); c.moveTo(1, -11); c.lineTo(-2, -16); c.stroke(); c.restore();
+          barrel(48, 7, '#6b4423', -26, '#5d5f66');
+          c.save(); c.translate(0, -26); c.rotate(a); const L = 48 * kf, aw = 18 + cur.kraft * 2, pull = -6 + recoil * 12;
+          c.fillStyle = '#3b2a1a'; [-1, 1].forEach(sg => { rr(c, L * 0.35 - 3, sg * 5 - 3, 6, 6, 2); c.fill(); });
+          c.strokeStyle = '#5a3a1f'; c.lineWidth = 3 + cur.kraft * 0.5; [-1, 1].forEach(sg => { c.beginPath(); c.moveTo(L * 0.35, sg * 5); c.quadraticCurveTo(L * 0.3, sg * aw, L * 0.12 + pull * 0.3, sg * aw); c.stroke(); });
+          c.strokeStyle = '#d9c9a0'; c.lineWidth = 1; c.beginPath(); c.moveTo(L * 0.12 + pull * 0.3, -aw); c.lineTo(pull, 0); c.lineTo(L * 0.12 + pull * 0.3, aw); c.stroke(); c.restore();
+          break;
+        }
+        case 11: { // Schiffskanone auf Rollenlafette: gestufte Wangen, Holzräder, Eisenrohr mit Ringen, Brooktau
+          c.strokeStyle = '#c9b68a'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-18, -8); c.quadraticCurveTo(-30, -2, -34, 0); c.stroke();
+          c.fillStyle = '#7a4a24'; c.beginPath(); c.moveTo(-22, -4); c.lineTo(-22, -12); c.lineTo(-12, -12); c.lineTo(-12, -18); c.lineTo(-2, -18); c.lineTo(-2, -24); c.lineTo(10, -24); c.lineTo(14, -4); c.closePath(); c.fill();
+          c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = 1; c.stroke(); c.fillStyle = '#3b3f45'; [[-17, -9], [-7, -15], [4, -21]].forEach(([xx, yy]) => { c.beginPath(); c.arc(xx, yy, 1.3, 0, TAU); c.fill(); });
+          [-15, 8].forEach(xx => { c.fillStyle = '#4a2e14'; c.beginPath(); c.arc(xx, -5, 5, 0, TAU); c.fill(); c.fillStyle = '#7a5230'; c.beginPath(); c.arc(xx, -5, 2, 0, TAU); c.fill(); });
+          barrel(50, 12, '#2b2d31', -20, '#4a4d55');
+          c.save(); c.translate(0, -20); c.rotate(a); c.translate(-recoil * 6, 0); const L = 50 * kf, w = 12 * wf;
+          c.fillStyle = '#2b2d31'; c.beginPath(); c.arc(-9, 0, w * 0.32, 0, TAU); c.fill(); c.fillRect(-9, -1.5, 3, 3);
+          c.fillStyle = '#3e4148'; [0.12, 0.42].forEach(f => c.fillRect(L * f, -w / 2 - 1.2, 3, w + 2.4)); c.fillRect(L - 11, -w / 2 - 1.8, 4, w + 3.6);
+          c.fillStyle = '#c9b68a'; c.beginPath(); c.arc(L * 0.3, -w / 2 - 0.6, 1.4, 0, TAU); c.fill(); c.restore();
+          break;
+        }
+        case 12: { // Raketenwerfer: Kettenfahrzeug, Drehturm, Startschiene mit Rakete, Radarschüssel
+          c.fillStyle = '#2b2f36'; rr(c, -28, -12, 56, 12, 6); c.fill(); c.fillStyle = '#4a515c'; for (let q = 0; q < 5; q++) { c.beginPath(); c.arc(-20 + q * 10, -6, 3.6, 0, TAU); c.fill(); }
+          c.fillStyle = '#7a828e'; for (let q = 0; q < 5; q++) { c.beginPath(); c.arc(-20 + q * 10, -6, 1.3, 0, TAU); c.fill(); }
+          c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = 1; for (let q = -26; q < 28; q += 4) { const o = (q + v.time * 0) % 4; c.beginPath(); c.moveTo(q + o, -12); c.lineTo(q + o, -11); c.stroke(); }
+          c.fillStyle = '#d9dde3'; rr(c, -14, -24, 26, 12, 3); c.fill(); c.fillStyle = '#e8762c'; c.fillRect(-14, -18, 26, 2.4);
+          c.strokeStyle = '#9aa3ad'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-10, -24); c.lineTo(-12, -34); c.stroke(); c.save(); c.translate(-12, -35); c.rotate(-0.5 + Math.sin(v.time * 0.8) * 0.3); c.fillStyle = '#e9edf2'; c.beginPath(); c.ellipse(0, 0, 6, 2.4, 0, 0, Math.PI); c.fill(); c.fillStyle = '#e2473b'; c.beginPath(); c.arc(0, -1, 1, 0, TAU); c.fill(); c.restore();
+          barrel(58, 6, '#8a929c', -22, null);
+          c.save(); c.translate(0, -22); c.rotate(a); const L = 58 * kf;
+          c.fillStyle = '#5d646e'; [0.2, 0.7].forEach(f => c.fillRect(L * f, -5, 3, 10));
+          if (recoil < 0.25) { c.translate(0, -6); c.fillStyle = '#f2f4f7'; rr(c, 4, -3.2, L * 0.78, 6.4, 3); c.fill(); c.fillStyle = '#e2473b'; c.beginPath(); c.moveTo(4 + L * 0.78, -3.2); c.quadraticCurveTo(L * 0.78 + 14, 0, 4 + L * 0.78, 3.2); c.closePath(); c.fill();
+            c.fillStyle = cur.kraft >= 3 ? '#ffd23f' : '#2a4a9a'; c.fillRect(L * 0.35, -3.2, 4, 6.4); c.fillStyle = '#e2473b'; [-1, 1].forEach(sg => { c.beginPath(); c.moveTo(6, sg * 3); c.lineTo(1, sg * 7); c.lineTo(12, sg * 3); c.closePath(); c.fill(); });
+            c.fillStyle = '#9fe0ff'; c.beginPath(); c.arc(L * 0.6, -0.4, 1.4, 0, TAU); c.fill(); }
+          else { c.fillStyle = `rgba(255,170,60,${recoil})`; c.beginPath(); c.arc(-4, -6, 6 + recoil * 8, 0, TAU); c.fill(); c.fillStyle = `rgba(230,230,230,${recoil * 0.7})`; c.beginPath(); c.arc(-14, -4, 8 + recoil * 6, 0, TAU); c.fill(); }
+          c.restore(); break;
+        }
         default: { // Railgun
           c.fillStyle = '#2a2366'; rr(c, -20, -16, 40, 16, 4); c.fill(); c.fillStyle = '#4be3ff'; c.fillRect(-16, -10, 8, 3);
           barrel(64, 12, '#dfe6f5', -18, null);
@@ -1876,7 +1994,7 @@
         c.restore();
       }
       if (v.ammoFx) {
-        const f = v.ammoFx, t = f.t, m = muzzle(v.age, v.angle, v.cur), mx = cx + m.x, my = gy + m.y;
+        const f = v.ammoFx, t = f.t, m = muzzle(v.gun, v.angle, v.cur), mx = cx + m.x, my = gy + m.y;
         if (t < 0.55) { const p = t / 0.55, x = mx + (1 - p) * 30, y = my - 130 * (1 - p * p) - 6; c.save(); c.translate(x, y); c.scale(1.4, 1.4); drawAmmo(f.id, 0, 0, 0, -1, v.time); c.restore(); }
         else { const p = Math.min(1, (t - 0.55) / 0.7); c.save(); c.globalAlpha = 1 - p;
           c.strokeStyle = '#ffe58a'; c.lineWidth = 3 * (1 - p) + 1; c.beginPath(); c.arc(mx, my, 8 + p * 30, 0, TAU); c.stroke();
@@ -2089,7 +2207,7 @@
           c.fillStyle = 'rgba(255,255,255,0.9)'; c.font = `800 ${Math.round(Math.min(h * 0.6, 18 * S))}px Fredoka, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(cols[q][2], x + pw / 2, y + h * 0.55); });
         c.fillStyle = '#a8322a'; c.fillRect(G.cx - G.podW / 2 - 6 * S, G.base - 3 * S, G.podW + 12 * S, 3 * S);
         // Schütze mit Krone auf Platz 1
-        c.save(); c.translate(G.cx, G.top); c.scale(S, S); drawPlayer({ big: true }, 0, 0, v.age, t, 'cheer', (v.skins || {})[v.age], 0); c.restore();
+        c.save(); c.translate(G.cx, G.top); c.scale(S, S); drawPlayer({ big: true }, 0, 0, v.gun, t, 'cheer', (v.skins || {})[v.gun], 0); c.restore();
         // Konfetti der Kanonen
         (f.blast || []).forEach(p => { c.save(); c.translate(p.x, p.y); c.rotate(p.rot); c.fillStyle = p.col; c.fillRect(-p.w / 2, -p.w / 4, p.w, p.w / 2); c.restore(); });
         // vordere Reihe der Menge
@@ -2230,7 +2348,7 @@
       });
       v.flyers.forEach(f => drawFlyer(v, f));
       // Zielhilfe vor dem Schuss
-      const m = muzzle(v.age, v.angle, v.ageFx ? null : v.cur);
+      const m = muzzle(v.gun, v.angle, v.ageFx ? null : v.cur);
       const cx = v.x0, ballOrigin = { x: cx + m.x, y: gy + m.y };
       if (v.phase === 'idle' || v.phase === 'walk' || v.phase === 'aim') {
         const a = v.angle * Math.PI / 180;
@@ -2262,18 +2380,27 @@
       (v.events || []).forEach(e => drawWeather(v, e));
       if (v.ageFx) { // alte Kanone schrumpft und glüht, neue springt mit Überschwingen heraus
         const t = v.ageFx.t, old = t < 1.1, k = old ? Math.max(0.05, 1 - Math.max(0, t - 0.4) / 0.7) : Math.min(1, (t - 1.1) / 0.35);
-        const sc = old ? k : (k < 1 ? k * 1.25 - Math.max(0, k - 0.8) * 1.25 : 1), age = J.AGES[old ? v.ageFx.from : v.ageFx.to].vis;
+        const sc = old ? k : (k < 1 ? k * 1.25 - Math.max(0, k - 0.8) * 1.25 : 1), age = J.AGES[old ? v.ageFx.from : v.ageFx.to].gun;
         c.save(); c.translate(cx, gy); c.scale(sc, sc); if (old) c.rotate(Math.sin(t * 30) * 0.05 * (t > 0.4 ? 1 : 0)); c.translate(-cx, -gy);
         if (old && t > 0.4) { c.shadowColor = '#fff3b0'; c.shadowBlur = 30; }
         drawCannon(v, cx, gy, age, v.angle, 0, old ? { kraft: 3, wucht: 3, ziel: 3, gluck: 3 } : null); c.restore();
-        const pa = J.AGES[t < 1.1 ? v.ageFx.from : v.ageFx.to].vis; drawPlayer(v, v.playerX, gy, pa, v.time, 'idle', (v.skins || {})[pa], 0);
+        const pa = J.AGES[t < 1.1 ? v.ageFx.from : v.ageFx.to].gun; drawPlayer(v, v.playerX, gy, pa, v.time, 'idle', (v.skins || {})[pa], 0);
       } else {
-        drawCannon(v, cx, gy, v.age, v.angle, v.recoil, v.cur);
-        drawAddons(v, cx, gy, v.age, v.angle, v.cur);
-        if (!v.hidePlayer) drawPlayer(v, v.playerX, gy - (v.playerY || 0), v.age, v.time, v.walking ? 'walk' : v.pose, (v.skins || {})[v.age], v.act);
+        drawCannon(v, cx, gy, v.gun, v.angle, v.recoil, v.cur);
+        drawAddons(v, cx, gy, v.gun, v.angle, v.cur);
+        if (!v.hidePlayer) drawPlayer(v, v.playerX, gy - (v.playerY || 0), v.gun, v.time, v.walking ? 'walk' : v.pose, (v.skins || {})[v.gun], v.act);
       }
       if (v.gbot && !v.ageFx && !v.hidePlayer && window.ESBot) drawGunBot(v, gy);
       drawRocket(v);
+      if (v.muzzleFx) { // Mündungsfeuer: Stern aus Flammenzungen (Pulver), Plasmaringe, Schubflamme oder Holz-Schnalzen
+        const f = v.muzzleFx, k = 1 - f.t / 0.5; c.save(); c.translate(f.x, f.y); c.rotate(-f.a);
+        if (f.kind === 'powder' || f.kind === 'rocket') {
+          const L = (f.kind === 'rocket' ? 22 : 34) * (0.5 + k), gl = c.createRadialGradient(0, 0, 1, 0, 0, L); gl.addColorStop(0, `rgba(255,250,210,${k})`); gl.addColorStop(0.4, `rgba(255,170,50,${0.85 * k})`); gl.addColorStop(1, 'rgba(255,90,20,0)');
+          c.fillStyle = gl; c.beginPath(); for (let q = 0; q < 14; q++) { const an = q / 14 * TAU, r = q % 2 ? L * 0.35 : L * (an < 0.6 || an > TAU - 0.6 ? 1.3 : 0.65); c.lineTo(Math.cos(an) * r * (an < 1 || an > TAU - 1 ? 1.4 : 1), Math.sin(an) * r * 0.7); } c.closePath(); c.fill();
+        } else if (f.kind === 'plasma') { for (let q = 0; q < 3; q++) { const r = 6 + (1 - k) * 30 + q * 7; c.strokeStyle = `rgba(${q % 2 ? '255,122,217' : '75,227,255'},${k * 0.9})`; c.lineWidth = 2.4; c.beginPath(); c.ellipse(q * 8 * (1 - k), 0, r * 0.35, r, 0, 0, TAU); c.stroke(); } }
+        else { c.strokeStyle = `rgba(255,255,255,${k * 0.8})`; c.lineWidth = 2; for (let q = -2; q <= 2; q++) { c.beginPath(); c.moveTo(6, q * 4); c.lineTo(16 + (1 - k) * 16, q * 7); c.stroke(); } }
+        c.restore();
+      }
       if (v.flash > 0) {
         c.fillStyle = `rgba(255,220,120,${v.flash})`; c.beginPath(); c.arc(ballOrigin.x, ballOrigin.y, 18 * v.flash + 6, 0, TAU); c.fill();
       }
