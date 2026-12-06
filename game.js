@@ -4,7 +4,7 @@
   const J = window.JS;
   const $ = q => document.querySelector(q);
   const SAVE = 'jushoot-v2', SCORES = 'jushoot-scores';
-  const VERSION = '0.9.12'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
+  const VERSION = '0.9.13'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
   const G = 9.81e-3; // km/s²
 
   // ---------- Speichern ----------
@@ -694,7 +694,7 @@
     else if (typ === 3) { const y = Math.min(reach(at) / u - 1.4, 4 + Math.random() * 3); parts = [['target', 0, Math.max(1, y), 1.2, 1.2, -1, 1, true]]; }
     else parts = [['dummy', 0, 0, 1, 2.4, -1, 0.5], ['dummy', 1.8, 0, 1, 2.4, -1, 0.5]];
     const ps = parts.map(([kind, dx, y, w, h, on, f, post]) => ({ kind, x: at + dx * u, y: y * u, w: w * u, h: h * u, on, mv: null, hp: Math.max(1, hp0 * f), post: !!post }));
-    const o = { id: 'chal', age: s.age, at, u, parts: ps, name: TR_NAMES[typ], end: Math.max(...ps.map(p => p.x + p.w)), top: Math.max(...ps.map(p => p.y + p.h)) };
+    const o = { id: 'chal', age: s.age, vis: VIS(s.age), at, u, parts: ps, name: TR_NAMES[typ], end: Math.max(...ps.map(p => p.x + p.w)), top: Math.max(...ps.map(p => p.y + p.h)) };
     chal.tower = o; chal.hp = ps.map(p => p.hp); chal.hit = []; chal.ys = ps.map((p, i) => J.partLevel(o, chal.hp, i)); chal.c.name = o.name;
   }
   function startTraining() {
@@ -728,7 +728,7 @@
     if (c.type === 'tower') { // Turm aus Teilen: jedes Teil hält etwas mehr aus als ein normaler Treffer
       const u = c.u, hp = c.hpF * J.stats(s).dmg;
       const parts = c.parts.map(([dx, y, w, h, on, kind, mv], i) => ({ kind: kind || 'block', x: c.at + dx * u, y: y * u, w: w * u, h: h * u, on: on == null ? -1 : on, mv: mv ? { ax: mv[0] * u, ay: mv[1] * u, f: mv[2], ph: i } : null, hp }));
-      const o = { id: 'chal', age: s.age, at: c.at, u, parts, name: c.name, end: Math.max(...parts.map(p => p.x + p.w)), top: Math.max(...parts.map(p => p.y + p.h + (p.mv ? p.mv.ay : 0))) };
+      const o = { id: 'chal', age: s.age, vis: VIS(s.age), at: c.at, u, parts, name: c.name, end: Math.max(...parts.map(p => p.x + p.w)), top: Math.max(...parts.map(p => p.y + p.h + (p.mv ? p.mv.ay : 0))) };
       chal.tower = o; chal.hp = parts.map(p => p.hp); chal.hit = []; chal.ys = parts.map((p, i) => J.partLevel(o, chal.hp, i));
     }
     pausedEvent = view.events; view.intro = null; // laufendes Ereignis pausiert während der Challenge

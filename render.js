@@ -638,7 +638,7 @@
       c.fillStyle = '#fff'; c.fillText(text, x, y);
     }
     function partColor(age, kind) {
-      const col = PART_COL[age];
+      const col = PART_COL[age] || PART_COL[0];
       return { wall: col[0], block: col[0], tower: col[1], cart: col[1], shield: '#9aa0a8', flag: col[2], banner: col[2], balloon: col[2] }[kind] || col[0];
     }
     // ---------- Detaillierte Hindernis-Teile: Material je Zeitalter, Licht und Schatten, Risse bei Schaden ----------
