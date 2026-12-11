@@ -212,6 +212,12 @@ input[type=range] { width: 100%; accent-color: var(--accent); height: 22px; marg
 .ammo-chip { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: var(--panel); border: 2px solid var(--line); font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
 .ammo-chip.on { border-color: var(--gold); background: var(--panel-2); box-shadow: 0 0 0 2px rgba(255,210,63,.25); }
 .ammo-ic { font-size: 26px; width: 36px; text-align: center; flex: none; }
+.skin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; margin-top: 6px; }
+.skin-it { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px; border-radius: 10px; border: 2px solid transparent; background: #241910; color: inherit; font: inherit; font-size: 11px; cursor: pointer; }
+.skin-it canvas { width: 40px; height: auto; }
+.skin-it small { font-size: 10px; opacity: .85; white-space: nowrap; }
+.skin-it.on { border-color: #ffd23f; background: #3a2a14; }
+.skin-it:disabled { opacity: .45; cursor: default; }
 .shrine-cv { width: 44px; height: 44px; flex: none; border-radius: 10px; background: #241910; }
 .shrine-eff { font-weight: 600; color: var(--gold); font-size: 14px; }
 .shrine-sum { border-color: #8a6a3a; }

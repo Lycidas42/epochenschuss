@@ -1098,7 +1098,7 @@
     }
     function drawPlayer(v, x, gy, age, t, pose, skin, act) {
       skin = skin || 0; act = act || 0;
-      const O = OUTFIT[age], kid = skin === 2, fem = skin === 1, skinCol = age === 8 ? '#f0c79a' : ['#f0c79a', '#e8b98a', '#f3cfa5'][skin];
+      const tint = (v.tints || {})[age], O = tint ? Object.assign({}, OUTFIT[age], { top: tint.top, trim: tint.trim, leg: OUTFIT[age].leg === '#f0c79a' ? OUTFIT[age].leg : tint.leg, belt: tint.leg }) : OUTFIT[age], kid = skin === 2, fem = skin === 1, skinCol = age === 8 ? '#f0c79a' : ['#f0c79a', '#e8b98a', '#f3cfa5'][skin];
       const cheer = pose === 'cheer', type = cheer ? 'cheer' : ACTION[age];
       // Bewegung: k = Zugstärke 0..1 (schnell ziehen, langsam zurück), aim = bereit machen
       const u = 1 - act, k = pose === 'fire' ? (u < 0.25 ? Math.sin(u / 0.25 * Math.PI / 2) : Math.max(0, 1 - (u - 0.25) / 0.75)) : 0;
@@ -1311,12 +1311,12 @@
       }
     }
     // Vorschau für die Skin-Auswahl (eigenes Canvas)
-    function previewPlayer(cv, age, skin) {
+    function previewPlayer(cv, age, skin, tint) {
       const keep = c, d = 2; cv.width = 84 * d; cv.height = 96 * d;
       c = cv.getContext('2d'); c.setTransform(d * 1.45, 0, 0, d * 1.45, 0, 0);
       const g = c.createLinearGradient(0, 0, 0, 66); g.addColorStop(0, THEME[BV(age)].sky[0]); g.addColorStop(1, THEME[BV(age)].sky[1]); c.fillStyle = g; c.fillRect(0, 0, 58, 66);
       c.fillStyle = THEME[BV(age)].ground; c.fillRect(0, 58, 58, 8);
-      drawPlayer({ time: 0, big: false }, 26, 58, age, 0.3, 'idle', skin, 0);
+      drawPlayer({ time: 0, big: false, tints: tint ? { [age]: tint } : null }, 26, 58, age, 0.3, 'idle', skin, 0);
       c = keep;
     }
 
@@ -1350,7 +1350,7 @@
     // Munitionsstapel neben der Kanone: zeigt die aktuelle Munition (ändert sich mit Wucht)
     function drawAmmoPile(age, wucht, t) {
       const n = [2, 3, 3, 4][wucht];
-      for (let k = 0; k < n; k++) { const row = k >= (n > 3 ? 3 : n) ? 1 : 0, col = row ? k - 3 : k; drawBall(age, wucht, 33 + col * 8 + row * 4, -4 - row * 7, 0.6, 0, t, 0.75); }
+      for (let k = 0; k < n; k++) { const row = k >= (n > 3 ? 3 : n) ? 1 : 0, col = row ? k - 3 : k; if (pileSkin && pileSkin !== 'std') drawBallSkin(pileSkin, 33 + col * 8 + row * 4, -4 - row * 7, 0.6, 0, t * 0, 4); else drawBall(age, wucht, 33 + col * 8 + row * 4, -4 - row * 7, 0.6, 0, t, 0.75); }
     }
     function drawCannon(v, x, gy, age, ang, recoil, cur) {
       cur = curOf(cur);
@@ -1488,6 +1488,30 @@
       return { x: P[0] + Math.cos(a) * P[2] * lenF(cur), y: P[1] - lift - fork - Math.sin(a) * P[2] * lenF(cur) };
     }
 
+    let pileSkin = null;
+    // Kugel-Skins (Runde 10): nur Aussehen der normalen Kugel
+    function drawBallSkin(id, x, y, vx, vy, t, r) {
+      c.save(); c.translate(x, y); const spin = t * 7;
+      c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.arc(0, 0, r + 0.9, 0, TAU); c.fill();
+      const ball = (col, hi) => { const g = c.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.1, 0, 0, r); g.addColorStop(0, hi); g.addColorStop(1, col); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); };
+      const clip = () => { c.beginPath(); c.arc(0, 0, r, 0, TAU); c.clip(); };
+      switch (id) {
+        case 'melone': ball('#2f8a3a', '#6fd06a'); c.save(); clip(); c.rotate(spin); c.strokeStyle = '#1d5a24'; c.lineWidth = r * 0.22; for (let q = -2; q <= 2; q++) { c.beginPath(); c.moveTo(q * r * 0.45, -r); c.quadraticCurveTo(q * r * 0.45 + r * 0.25, 0, q * r * 0.45, r); c.stroke(); } c.restore(); break;
+        case 'leder': ball('#e8e8e8', '#ffffff'); c.save(); clip(); c.rotate(spin); c.fillStyle = '#222'; const pent = (px, py, rr2) => { c.beginPath(); for (let q = 0; q < 5; q++) { const a = q / 5 * TAU - Math.PI / 2; c.lineTo(px + Math.cos(a) * rr2, py + Math.sin(a) * rr2); } c.fill(); }; pent(0, 0, r * 0.35); for (let q = 0; q < 5; q++) { const a = q / 5 * TAU + Math.PI / 2; pent(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.95, r * 0.3); } c.restore(); break;
+        case 'korb': ball('#e2762c', '#ffb066'); c.save(); clip(); c.rotate(spin); c.strokeStyle = '#3a1a0a'; c.lineWidth = Math.max(0.8, r * 0.1); c.beginPath(); c.moveTo(-r, 0); c.lineTo(r, 0); c.moveTo(0, -r); c.lineTo(0, r); c.stroke(); c.beginPath(); c.arc(-r * 1.1, 0, r * 0.8, -1, 1); c.stroke(); c.beginPath(); c.arc(r * 1.1, 0, r * 0.8, Math.PI - 1, Math.PI + 1); c.stroke(); c.restore(); break;
+        case 'kuerbis': c.rotate(Math.sin(spin) * 0.3); c.fillStyle = '#e8792a'; for (let q = -1; q <= 1; q++) { c.beginPath(); c.ellipse(q * r * 0.4, 0, r * 0.6, r * 0.92, 0, 0, TAU); c.fill(); } c.strokeStyle = 'rgba(120,50,10,0.5)'; c.lineWidth = 0.8; for (let q = -1; q <= 1; q += 2) { c.beginPath(); c.ellipse(q * r * 0.4, 0, r * 0.5, r * 0.9, 0, 0, TAU); c.stroke(); } c.fillStyle = '#3a6a2a'; c.fillRect(-r * 0.1, -r * 1.25, r * 0.22, r * 0.4); c.fillStyle = '#3a1a0a'; c.beginPath(); c.moveTo(-r * 0.5, -r * 0.2); c.lineTo(-r * 0.2, -r * 0.4); c.lineTo(-r * 0.2, -r * 0.1); c.fill(); c.beginPath(); c.moveTo(r * 0.5, -r * 0.2); c.lineTo(r * 0.2, -r * 0.4); c.lineTo(r * 0.2, -r * 0.1); c.fill(); c.beginPath(); c.arc(0, r * 0.15, r * 0.45, 0.2, Math.PI - 0.2); c.fill(); break;
+        case 'schnee': ball('#dfe8f2', '#ffffff'); c.fillStyle = 'rgba(160,190,220,0.6)'; for (let q = 0; q < 5; q++) { const a = q * 2.3 + spin * 0.3; c.beginPath(); c.arc(Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5, r * 0.15, 0, TAU); c.fill(); } break;
+        case 'smiley': ball('#ffd23f', '#fff3a0'); c.rotate(Math.sin(spin * 0.5) * 0.4); c.fillStyle = '#3a2a10'; c.beginPath(); c.arc(-r * 0.32, -r * 0.2, r * 0.13, 0, TAU); c.arc(r * 0.32, -r * 0.2, r * 0.13, 0, TAU); c.fill(); c.strokeStyle = '#3a2a10'; c.lineWidth = Math.max(0.8, r * 0.12); c.beginPath(); c.arc(0, r * 0.05, r * 0.5, 0.3, Math.PI - 0.3); c.stroke(); break;
+        case 'auge': ball('#f4f1ea', '#ffffff'); c.rotate(Math.atan2(-vy, vx || 1e-6)); c.fillStyle = '#2f8fb8'; c.beginPath(); c.arc(r * 0.35, 0, r * 0.45, 0, TAU); c.fill(); c.fillStyle = '#111'; c.beginPath(); c.arc(r * 0.45, 0, r * 0.22, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(r * 0.35, -r * 0.12, r * 0.08, 0, TAU); c.fill(); c.strokeStyle = 'rgba(200,40,40,0.5)'; c.lineWidth = 0.5; for (let q = 0; q < 4; q++) { c.beginPath(); c.moveTo(-r * 0.9, (q - 1.5) * r * 0.3); c.lineTo(-r * 0.3, (q - 1.5) * r * 0.15); c.stroke(); } break;
+        case 'planet': c.strokeStyle = '#e8c88a'; c.lineWidth = Math.max(1, r * 0.18); c.beginPath(); c.ellipse(0, 0, r * 1.6, r * 0.45, -0.35, Math.PI, TAU); c.stroke(); ball('#5a7ad9', '#a8c4ff'); c.save(); clip(); c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(-r, -r * 0.3, r * 2, r * 0.18); c.fillRect(-r, r * 0.2, r * 2, r * 0.12); c.restore(); c.strokeStyle = '#e8c88a'; c.beginPath(); c.ellipse(0, 0, r * 1.6, r * 0.45, -0.35, 0, Math.PI); c.stroke(); break;
+        case 'lava': ball('#5a1a0a', '#a8321a'); c.save(); clip(); c.rotate(spin * 0.5); c.strokeStyle = `rgba(255,${150 + 60 * Math.sin(t * 8)},40,0.95)`; c.lineWidth = Math.max(0.8, r * 0.14); c.beginPath(); c.moveTo(-r, -r * 0.2); c.lineTo(-r * 0.2, r * 0.1); c.lineTo(r * 0.3, -r * 0.4); c.moveTo(-r * 0.2, r * 0.1); c.lineTo(0, r); c.moveTo(r * 0.3, -r * 0.4); c.lineTo(r, r * 0.1); c.stroke(); c.restore(); c.fillStyle = 'rgba(255,140,40,0.25)'; c.beginPath(); c.arc(0, 0, r * 1.5, 0, TAU); c.fill(); break;
+        case 'disko': ball('#9aa3ad', '#ffffff'); c.save(); clip(); c.rotate(spin * 0.4); for (let yy = -r; yy < r; yy += r * 0.35) for (let xx = -r; xx < r; xx += r * 0.35) { c.fillStyle = ((xx + yy) / r * 3 + t * 6) % 2 > 1 ? 'rgba(255,255,255,0.8)' : 'rgba(80,90,110,0.5)'; c.fillRect(xx, yy, r * 0.3, r * 0.3); } c.restore(); c.fillStyle = '#fff'; c.beginPath(); c.arc(-r * 0.4, -r * 0.4, r * 0.15 + Math.abs(Math.sin(t * 9)) * r * 0.15, 0, TAU); c.fill(); break;
+        case 'regenbogen': { c.save(); clip(); c.rotate(spin); ['#e2473b', '#ff9d4d', '#ffd23f', '#5ee07a', '#3fa9f5', '#7a4ab8'].forEach((cl, q) => { c.fillStyle = cl; c.fillRect(-r, -r + q * r / 3, r * 2, r / 3 + 0.5); }); c.restore(); c.fillStyle = 'rgba(255,255,255,0.45)'; c.beginPath(); c.arc(-r * 0.35, -r * 0.35, r * 0.3, 0, TAU); c.fill(); break; }
+        default: ball('#555', '#999');
+      }
+      c.restore();
+    }
+    function previewBall(cv, id, t) { const keep = c; c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); if (id === 'std') drawBall(0, 0, cv.width / 2, cv.height / 2, 1, 0, 0.3, cv.height / 20); else drawBallSkin(id, cv.width / 2, cv.height / 2, 1, 0, t || 0.3, cv.height * 0.3); c = keep; }
     // ---------- Geschoss je Zeitalter (Wucht macht es größer und gefährlicher) ----------
     function drawBall(age, wucht, x, y, vx, vy, t, scale) {
       const r = 5.5 * (1 + 0.12 * wucht) * (scale || 1), ang = Math.atan2(-vy, vx || 1e-6);
@@ -2545,6 +2569,7 @@
         const bx = v.x0 + v.ball.x * v.scale, by = gy - v.ball.y * v.scale;
         const giant = (v.events || []).some(e => e.type === 'giant') || v.ball.ammo === 'riesen', gs = (v.events || []).some(e => e.type === 'giant') ? 2.2 : giant ? 1.7 : 1; c.save(); if (giant) { const yy = Math.min(by, gy - 4 * gs); c.translate(bx, yy); c.scale(gs, gs); c.translate(-bx, -yy); }
         if (v.ball.ammo && v.ball.ammo !== 'kugel') drawAmmo(v.ball.ammo, bx, Math.min(by, gy - 4), v.ball.vx, v.ball.vy, v.time, v.ball.boosted);
+        else if (v.ballSkin && v.ballSkin !== 'std') drawBallSkin(v.ballSkin, bx, Math.min(by, gy - 4), v.ball.vx, v.ball.vy, v.time, 5.5 * (1 + 0.12 * (v.cur ? v.cur.wucht : 0)));
         else drawBall(v.age, v.cur ? v.cur.wucht : 0, bx, Math.min(by, gy - 4), v.ball.vx, v.ball.vy, v.time, 1);
         c.restore();
         if (by < -8) { // Kugel oberhalb des Bildes: Pfeil
@@ -2585,7 +2610,7 @@
       drawBar(v);
     }
 
-    return { resize, draw, muzzle, partColor, previewPlayer, drawShrine, rocketPos, bgEvent: k => bgEvent(k, lastT), bgList: a => BG_EPS[a], get bgEp() { return bgEp; } };
+    return { previewBall, setPileSkin: k => { pileSkin = k; }, resize, draw, muzzle, partColor, previewPlayer, drawShrine, rocketPos, bgEvent: k => bgEvent(k, lastT), bgList: a => BG_EPS[a], get bgEp() { return bgEp; } };
   }
 
   root.makeRenderer = makeRenderer;

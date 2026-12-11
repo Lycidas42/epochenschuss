@@ -315,6 +315,36 @@
     const lv = gbotLv(s), c = gbotCost(s); if (lv >= GBOT_MAX || s.gold < c) return false;
     s.gold -= c; s.gbot = { lv: lv + 1, on: s.gbot ? s.gbot.on !== false : true }; return true;
   }
+  // ---------- Skins (Runde 10, Nico): mit Gold kaufen, bleiben über Zeitsprünge erhalten (meta) ----------
+  // Kleidungsfarben je Zeitalter (z. B. Raumanzüge in der Zukunft) und Kugel-Skins nur für die normale Kugel (gleich stark, anderes Aussehen)
+  const OUTFIT_COLS = [
+    { id: 'rot', name: 'Rot', top: '#c0392b', trim: '#f2c14e', leg: '#5a2a2a', p: 1 },
+    { id: 'blau', name: 'Blau', top: '#2f6fb2', trim: '#e9eef7', leg: '#1f3a5c', p: 1 },
+    { id: 'gruen', name: 'Grün', top: '#3f8a4a', trim: '#e0b84a', leg: '#2a4a30', p: 1 },
+    { id: 'lila', name: 'Lila', top: '#7a4ab8', trim: '#ffd23f', leg: '#3a2a5c', p: 1.3 },
+    { id: 'weiss', name: 'Weiß', top: '#f2f2f2', trim: '#4be3ff', leg: '#c4ccd9', p: 1.3 },
+    { id: 'schwarz', name: 'Schwarz', top: '#2b2b30', trim: '#e2473b', leg: '#1b1b1f', p: 1.6 },
+    { id: 'pink', name: 'Pink', top: '#ff6fae', trim: '#ffffff', leg: '#a03a6a', p: 1.6 },
+    { id: 'gold', name: 'Gold', top: '#d9a93a', trim: '#fff1a8', leg: '#8a6a1a', p: 3 },
+  ];
+  const BALL_SKINS = [
+    { id: 'std', name: 'Standard', p: 0 }, { id: 'melone', name: 'Wassermelone', p: 1 }, { id: 'leder', name: 'Lederball', p: 1 }, { id: 'korb', name: 'Korbball', p: 1 },
+    { id: 'kuerbis', name: 'Kürbis', p: 1.2 }, { id: 'schnee', name: 'Schneeball', p: 1.2 }, { id: 'smiley', name: 'Smiley', p: 1.5 }, { id: 'auge', name: 'Augapfel', p: 1.5 },
+    { id: 'planet', name: 'Planet', p: 2 }, { id: 'lava', name: 'Lavakugel', p: 2 }, { id: 'disko', name: 'Diskokugel', p: 2.5 }, { id: 'regenbogen', name: 'Regenbogen', p: 3 },
+  ];
+  const skinMeta = s => { const m = s.meta; m.colors = m.colors || {}; m.balls = m.balls || { own: { std: 1 }, sel: 'std' }; return m; };
+  const colorCost = (s, id) => Math.round(goldUnit(s) * 25 * OUTFIT_COLS.find(x => x.id === id).p);
+  const ballCost = (s, id) => Math.round(goldUnit(s) * 30 * BALL_SKINS.find(x => x.id === id).p);
+  const colorOf = (s, age) => { const e = skinMeta(s).colors[age]; return e && e.sel ? OUTFIT_COLS.find(x => x.id === e.sel) || null : null; };
+  function buyColor(s, id) { // kaufen oder (wenn schon gekauft) anziehen; nochmal = ausziehen
+    const m = skinMeta(s), e = m.colors[s.age] = m.colors[s.age] || { own: {}, sel: '' };
+    if (e.own[id]) { e.sel = e.sel === id ? '' : id; return 'sel'; }
+    const c = colorCost(s, id); if (s.gold < c) return null; s.gold -= c; e.own[id] = 1; e.sel = id; return 'buy';
+  }
+  function buyBall(s, id) {
+    const m = skinMeta(s), b = m.balls; if (b.own[id]) { b.sel = id; return 'sel'; }
+    const c = ballCost(s, id); if (s.gold < c) return null; s.gold -= c; b.own[id] = 1; b.sel = id; return 'buy';
+  }
   // Nimmt eine Munition aus dem Vorrat (Standardkugel, wenn nichts mehr da ist)
   function takeAmmo(s) {
     const id = s.ammoSel || 'kugel';
@@ -776,6 +806,6 @@
     return nf(n / 1e9, 2) + ' Mrd.';
   }
 
-  root.JS = { rollShrine, GBOT_MAX, gbotLv, gbotWait, gbotCost, buyGBot, FOODS, FOOD_F, penBots, aBotLv, animalOpen, ANIMALS, PEN_MAX, FEED_PACK, FEED_TIER, FOOD_NAME, ABOTS, animalOf, feedId, feedName, penOf, feedState, animalCost, feedCost, feedUnlockCost, aBotCost, animalTime, buyAnimal, buyFeed, unlockFeed, buyABot, animalAct, penTodo, goodSell, plotAge, ammoDesc, FERT_MAX, growSpeed, fertCost, buyFert, farmTodo, CROPS, BOTS, FARM_MAX, SEED_PACK, farmOf, cropOf, seedCost, sellPrice, plotCost, cropCost, botCost, farmAct, grainValue, farmSell, buySeeds, buyPlot, buyCrop, buyBot, tickFarm, W, AMMO, AMMO_PACK, ammoCost, buyAmmo, takeAmmo, goldUnit, SHRINE, shrineSum, shrineOffers, shrineCost, buyShrine, rerollCost, rerollShrines, shrineText, trainBonus, trainReward, WORKSHOP, wsList, wsBuy, wsCost, splitterFor, jumpPreview, jumpUnlocked, rebirth, migrate, newMeta, startGold, workers, P, LINES, AGES, MATS, OBS, CHALLENGES, newState, stats, quality, shotGold, obsState, obsDone, nextBlocking, ageObstaclesDone,
+  root.JS = { OUTFIT_COLS, BALL_SKINS, skinMeta, colorCost, ballCost, colorOf, buyColor, buyBall, rollShrine, GBOT_MAX, gbotLv, gbotWait, gbotCost, buyGBot, FOODS, FOOD_F, penBots, aBotLv, animalOpen, ANIMALS, PEN_MAX, FEED_PACK, FEED_TIER, FOOD_NAME, ABOTS, animalOf, feedId, feedName, penOf, feedState, animalCost, feedCost, feedUnlockCost, aBotCost, animalTime, buyAnimal, buyFeed, unlockFeed, buyABot, animalAct, penTodo, goodSell, plotAge, ammoDesc, FERT_MAX, growSpeed, fertCost, buyFert, farmTodo, CROPS, BOTS, FARM_MAX, SEED_PACK, farmOf, cropOf, seedCost, sellPrice, plotCost, cropCost, botCost, farmAct, grainValue, farmSell, buySeeds, buyPlot, buyCrop, buyBot, tickFarm, W, AMMO, AMMO_PACK, ammoCost, buyAmmo, takeAmmo, goldUnit, SHRINE, shrineSum, shrineOffers, shrineCost, buyShrine, rerollCost, rerollShrines, shrineText, trainBonus, trainReward, WORKSHOP, wsList, wsBuy, wsCost, splitterFor, jumpPreview, jumpUnlocked, rebirth, migrate, newMeta, startGold, workers, P, LINES, AGES, MATS, OBS, CHALLENGES, newState, stats, quality, shotGold, obsState, obsDone, nextBlocking, ageObstaclesDone,
     upgCost, upgList, canAfford, buy, tapPower, upgradesDone, canAgeUp, ageUp, resInfo, tap, resAction, tickRes, canTrade, tradeRate, trade, neededMats, offline, bonusText, chBonus, chalFor, ageRange, partLevel, partPos, fmtKm, fmtNum };
 })(typeof window !== 'undefined' ? window : globalThis);

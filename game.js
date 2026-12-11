@@ -4,7 +4,7 @@
   const J = window.JS;
   const $ = q => document.querySelector(q);
   const SAVE = 'jushoot-v2', SCORES = 'jushoot-scores';
-  const VERSION = '0.9.14'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
+  const VERSION = '0.9.15'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
   const G = 9.81e-3; // km/s²
 
   // ---------- Speichern ----------
@@ -847,7 +847,7 @@
     view.parts = view.parts.filter(p => p.life > 0);
     view.texts.forEach(t => { t.y -= 26 * dt; t.life -= dt; });
     view.texts = view.texts.filter(t => t.life > 0);
-    const realAge = view.ageFx && view.ageFx.t < 1.1 ? view.ageFx.from : s.age; view.age = VIS(realAge); view.gun = GUN(realAge); view.realAge = realAge; view.angle = s.angle; view.phase = phase; view.cur = VCUR(s.cur); view.dev = dev; view.skins = {}; [view.ageFx && view.ageFx.to, view.ageFx && view.ageFx.from, realAge].forEach(a => { if (a != null) view.skins[GUN(a)] = s.meta.skins[a] || 0; }); view.shrineK = [...new Set((s.shrines || []).map(x => x.k))]; { const L = shrineLay(view.chal && !view.chal.train ? 0 : view.shrineK.length), tx = view.x0b + L.space; view.shrineLay = L; if (Math.abs(view.x0 - tx) > 0.3) { view.x0 = Math.abs(view.x0 - tx) < 1 ? tx : view.x0 + (tx - view.x0) * Math.min(1, dt * 5); if (!view.rocket) view.playerX = shootX(); } } view.trainN = s.meta.train.n;
+    const realAge = view.ageFx && view.ageFx.t < 1.1 ? view.ageFx.from : s.age; view.age = VIS(realAge); view.gun = GUN(realAge); view.realAge = realAge; view.angle = s.angle; view.phase = phase; view.cur = VCUR(s.cur); view.dev = dev; view.skins = {}; [view.ageFx && view.ageFx.to, view.ageFx && view.ageFx.from, realAge].forEach(a => { if (a != null) view.skins[GUN(a)] = s.meta.skins[a] || 0; }); view.shrineK = [...new Set((s.shrines || []).map(x => x.k))]; { const L = shrineLay(view.chal && !view.chal.train ? 0 : view.shrineK.length), tx = view.x0b + L.space; view.shrineLay = L; if (Math.abs(view.x0 - tx) > 0.3) { view.x0 = Math.abs(view.x0 - tx) < 1 ? tx : view.x0 + (tx - view.x0) * Math.min(1, dt * 5); if (!view.rocket) view.playerX = shootX(); } } view.trainN = s.meta.train.n; view.tints = {}; [view.ageFx && view.ageFx.to, view.ageFx && view.ageFx.from, realAge].forEach(a => { if (a != null) { const t = J.colorOf(s, a); if (t) view.tints[GUN(a)] = t; } }); view.ballSkin = J.skinMeta(s).balls.sel; R.setPileSkin && R.setPileSkin(s.ammoSel === 'kugel' || !s.ammoSel ? view.ballSkin : null);
     if (dev.info) { const st = J.stats(s); view.info = [`${Math.round(fps)} fps · Zoom ×${zoom.toFixed(2)} · ${Math.round(view.scale)} px/km`, `Reichweite ${J.fmtKm(st.range)} · bei ${s.angle}°/${s.power} %: ${J.fmtKm(reachNow())}`, `Schaden ${J.fmtNum(st.dmg)} · Zone ${Math.round(st.zone * 100)} % · Vorschau ${Math.round(st.preview * 100)} %`, `Schüsse ${s.shots} · Ereignis ${view.events.map(e => e.type).join('+') || '–'}`]; } else view.info = null;
     if (onCanvas()) R.draw(view);
     if (stageView === 'res') drawResStage(dt);
@@ -950,7 +950,7 @@
     const cur = s.meta.skins[s.age] || 0;
     return `<div class="skins">${SKIN_NAMES.map((n, i) => `<button class="skin ${i === cur ? 'on' : ''}" data-skin="${i}"><canvas data-skinprev="${i}"></canvas><span>${n}</span></button>`).join('')}</div>`;
   }
-  function paintSkins(root) { (root || document).querySelectorAll('canvas[data-skinprev]').forEach(cv => R.previewPlayer(cv, GUN(s.age), +cv.dataset.skinprev)); }
+  function paintSkins(root) { (root || document).querySelectorAll('canvas[data-skinprev]').forEach(cv => R.previewPlayer(cv, GUN(s.age), +cv.dataset.skinprev, J.colorOf(s, s.age))); }
   function pickSkin(i) {
     s.meta.skins[s.age] = i; save(); sfx('click');
     document.querySelectorAll('.skin').forEach(b => b.classList.toggle('on', +b.dataset.skin === i));
@@ -1313,6 +1313,15 @@
       h += `<h4 class="sub">Schuss-Bot</h4><div class="card upg"><div class="ammo-ic">🤖</div><div class="info"><div class="name">Schuss-Bot${lv ? ' <span class="muted">· Stufe ' + lv + '/' + J.GBOT_MAX + '</span>' : ''}</div><div class="muted">${lv ? 'Lädt und löst die Kanone selbst im grünen Bereich aus, alle ' + fmtSec(J.gbotWait(s)) + '. Ein- und ausschalten mit 🤖 oben im Spielfeld.' : 'Lädt und löst die Kanone selbst aus. Anfangs langsam (alle ' + fmtSec(J.gbotWait(s, 1)) + '), mit jeder Stufe schneller.'}${lv && !max ? ' Nächste Stufe: alle ' + fmtSec(J.gbotWait(s, lv + 1)) + '.' : ''}</div></div>
         ${max ? '<span class="muted small">max.</span>' : `<button class="btn" data-gbot ${s.gold >= c ? '' : 'disabled'}>${lv ? 'Upgrade' : 'Kaufen'} ${COIN()} ${J.fmtNum(c)}</button>`}</div>`;
     }
+    { // Skins (Runde 10): nur Aussehen, mit Gold
+      const ag = J.AGES[s.age], e = (J.skinMeta(s).colors[s.age]) || { own: {}, sel: '' };
+      h += `<h4 class="sub">Skins</h4><div class="muted small" style="margin:-2px 2px 8px">Nur Aussehen, kein Bonus. Bleiben auch nach dem Zeitsprung. Gekaufte Skins kostenlos wechseln.</div>`;
+      h += `<div class="card skinbox"><div class="name">👕 Kleidung · ${esc(ag.name)}</div><div class="skin-grid">` + J.OUTFIT_COLS.map(o => { const own = e.own[o.id], on = e.sel === o.id, c = J.colorCost(s, o.id);
+        return `<button class="skin-it ${on ? 'on' : ''}" data-color="${o.id}" ${own || s.gold >= c ? '' : 'disabled'}><canvas data-colcv="${o.id}" width="52" height="64"></canvas><span>${esc(o.name)}</span><small>${on ? '✓ an' : own ? 'anziehen' : COIN() + ' ' + J.fmtNum(c)}</small></button>`; }).join('') + `</div></div>`;
+      const b = J.skinMeta(s).balls;
+      h += `<div class="card skinbox"><div class="name">⚫ Kugel-Skins <span class="muted">· für die normale Kugel</span></div><div class="skin-grid">` + J.BALL_SKINS.map(o => { const own = b.own[o.id], on = b.sel === o.id, c = J.ballCost(s, o.id);
+        return `<button class="skin-it ${on ? 'on' : ''}" data-bskin="${o.id}" ${own || s.gold >= c ? '' : 'disabled'}><canvas data-ballcv="${o.id}" width="52" height="52"></canvas><span>${esc(o.name)}</span><small>${on ? '✓ an' : own ? 'wählen' : COIN() + ' ' + J.fmtNum(c)}</small></button>`; }).join('') + `</div></div>`;
+    }
     const sum = J.shrineSum(s), own = s.shrines.length;
     h += `<h4 class="sub">Schreine</h4><div class="card shrine-sum"><b>⛩️ ${own} ${own === 1 ? 'Schrein' : 'Schreine'} aufgestellt</b><div class="muted">${own ? J.SHRINE.filter(d => sum[d.k] > 0).map(d => d.icon + ' ' + pctTxt(sum[d.k]) + ' ' + d.txt.replace('% ', '')).join(' · ') : 'Schreine verbessern deine Kanone dauerhaft für diesen Lauf. Jeder weitere wird teurer.'}</div></div>`;
     J.shrineOffers(s).forEach((o, i) => {
@@ -1323,6 +1332,8 @@
     h += `<button class="btn sec" data-reroll style="width:100%" ${s.gold >= J.rerollCost(s) ? '' : 'disabled'}>🎲 Neue Schreine anbieten · ${COIN()} ${J.fmtNum(J.rerollCost(s))}</button>`;
     $('#tab-shop').innerHTML = h;
     document.querySelectorAll('canvas[data-shrinecv]').forEach(cv => R.drawShrine(cv, cv.dataset.shrinecv, VIS(s.age)));
+    document.querySelectorAll('canvas[data-colcv]').forEach(cv => R.previewPlayer(cv, GUN(s.age), s.meta.skins[s.age] || 0, J.OUTFIT_COLS.find(o => o.id === cv.dataset.colcv)));
+    document.querySelectorAll('canvas[data-ballcv]').forEach(cv => R.previewBall(cv, cv.dataset.ballcv));
   }
   // Munitionsauswahl im Spielfeld (nur sichtbar, wenn Spezialmunition im Vorrat ist)
   function renderAmmoBar() {
@@ -1344,7 +1355,7 @@
     if (stageView === 'farm') renderFarm();
     let nsig = tab + '|' + phase + (chal ? 'c' : '');
     if (tab === 'cannon') nsig += J.upgList(s).map(u => J.canAfford(s, u.cost) ? 1 : 0).join('') + J.canAgeUp(s) + Object.values(s.mats).join(',');
-    if (tab === 'shop') nsig += J.AMMO.map(a => s.gold >= J.ammoCost(s, a.id) ? 1 : 0).join('') + J.shrineOffers(s).map(o => s.gold >= J.shrineCost(s, o) ? 1 : 0).join('') + s.shrines.length + '|' + (s.gold >= J.gbotCost(s) ? 1 : 0) + J.gbotLv(s);
+    if (tab === 'shop') nsig += J.AMMO.map(a => s.gold >= J.ammoCost(s, a.id) ? 1 : 0).join('') + J.shrineOffers(s).map(o => s.gold >= J.shrineCost(s, o) ? 1 : 0).join('') + s.shrines.length + '|' + (s.gold >= J.gbotCost(s) ? 1 : 0) + J.gbotLv(s) + '|' + J.OUTFIT_COLS.map(o => s.gold >= J.colorCost(s, o.id) ? 1 : 0).join('') + J.BALL_SKINS.map(o => s.gold >= J.ballCost(s, o.id) ? 1 : 0).join('');
     if (tab === 'chal' && window.ESMini) nsig += ESMini.GAMES.map(g => Math.ceil(mgCool(g.id) / 60)).join(',');
     if (tab === 'jump') nsig += s.meta.sp + '|' + J.jumpPreview(s).n + '|' + Math.round(s.runRec * 100);
     if (nsig !== sig && !(tab === 'jump' && document.querySelector('.btn.jump.hold'))) {
@@ -1568,6 +1579,8 @@
     else if (bt.dataset.mg) startMini(bt.dataset.mg);
     else if (bt.dataset.ammo) { if (J.buyAmmo(s, bt.dataset.ammo)) { const a = J.AMMO.find(x => x.id === bt.dataset.ammo); buyFx(bt, 'ammo', a); s.ammoSel = a.id; sfx('buy'); toast(a.icon + ' ' + J.AMMO_PACK + '× ' + esc(a.name) + ' gekauft und geladen'); save(); sig = ''; renderAll(); } }
     else if (bt.dataset.shrine) { const o = J.buyShrine(s, +bt.dataset.shrine); if (o) { buyFx(bt, 'star'); sfx('up'); toast('⛩️ Schrein aufgestellt: <b>' + esc(J.shrineText(o)) + '</b>'); computePreview(); save(); sig = ''; renderAll(); } }
+    else if (bt.dataset.color) { const r = J.buyColor(s, bt.dataset.color); if (r) { if (r === 'buy') { buyFx(bt, 'star'); sfx('buy'); toast('👕 Neuer Look gekauft und angezogen'); } else sfx('click'); save(); sig = ''; renderAll(); } }
+    else if (bt.dataset.bskin) { const r = J.buyBall(s, bt.dataset.bskin); if (r) { if (r === 'buy') { buyFx(bt, 'star'); sfx('buy'); toast('⚫ Kugel-Skin gekauft und ausgewählt'); } else sfx('click'); save(); sig = ''; renderAll(); } }
     else if (bt.hasAttribute('data-gbot')) { if (J.buyGBot(s)) { buyFx(bt, 'up'); sfx('up'); toast('🤖 Schuss-Bot ' + (s.gbot.lv > 1 ? 'Stufe ' + s.gbot.lv + ': schießt jetzt alle ' + fmtSec(J.gbotWait(s)) : 'gekauft! Ein-/Ausschalten mit 🤖 im Spielfeld')); save(); sig = ''; renderAll(); updateBotBtn(); } }
     else if (bt.hasAttribute('data-reroll')) { if (J.rerollShrines(s)) { sfx('click'); save(); sig = ''; renderAll(); } }
     else if (bt.dataset.ws) {
