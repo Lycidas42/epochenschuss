@@ -146,6 +146,17 @@ Das Grundspiel ist bewusst härter, damit der Zeitsprung der Kern ist. Stand Run
 - **Farm-Hintergrund:** Sonnenstrahlen, Saatreihen, Dorf mit Kirche, Traktor mit Staub, Vogelscheuche, Schafe, Apfelbaum, Laterne, Heugabel, Siloleiter, Dachziegel, Blumenkästen, Wäscheleine, Hofhund, Schmetterlinge, Wiese mit Gras, Klee, Blumen und Kieseln.
 - **Zeitsprung-Show:** Startturm mit wegschwenkendem Versorgungsarm, Rampe, Rauchwalze, großer Countdown, Seitenbooster und Landebeine, Himmel wird Nacht, Zeitstrudel mit Uhrenring.
 
+## Runde 10 (v0.9.14–0.9.20, Nico)
+
+- **🎓 Lehrgang** statt Seiten-Popups: 6 Etappen, die man selbst spielt (Kanone & Hindernisse mit kurzem Animations-Video, Rohstoffe, Shop, Farm, 3 Übungs-Challenges, Überblick mit Bildern). Läuft in einem Übungs-Spielstand, der nie gespeichert wird. Spätere Etappen sind verborgen, bis die vorige geschafft ist (`jushoot-lesson`). Beim ersten Start angeboten, jederzeit über ⚙️ → 🎓 Lehrgang.
+- **Kurz vor dem Ziel** (200/100/50/20/5 km) eine Anfeuerungs-Animation.
+- **Schuss-Bot** steht als Roboter statt des Schützen hinter der Kanone und bewegt sich passend.
+- **Skins im Shop** (nur Gold, nur Aussehen, bleiben nach dem Zeitsprung): 8 Kleidungsfarben je Zeitalter (z. B. Raumanzüge), 12 Kugel-Skins für die normale Kugel (`meta.colors`, `meta.balls`).
+- **🔨 Werkbank** (Tab Kanone): Rohr, Kugelform, Zündschnur, Visier in je einem eigenen Crafting-Spiel bauen (`crafting.js`), je 3 Stufen à +3 % Reichweite/Schaden/Gold bzw. +5 % Vorschau, sichtbar an der Kanone (`meta.craft`).
+- **13 Minispiele** (`minigames2.js` neu: Maulwurf, Vogelflug, Zielwurf, Angeln, Labyrinth, Kopfrechnen, Schnellzünder, Ballonpumpe, Schiebepuzzle) als Kacheln, 5 min Pause je Spiel.
+- **Siegesshow** 24 s: Feuerwerk in Formen (Herz, Stern, Ring, Palme), Podest, Parade aller 13 Schützen mit Ballons, Champion-Pokal mit Statistik.
+- **⚔️ Duell** zu zweit am selben Gerät: Wer zerstört zuerst, Wenigste Schüsse, Weitester Schuss. Online-Duell bräuchte ein Backend.
+
 ## Dateien
 
 | Datei | Inhalt |
@@ -160,6 +171,9 @@ Das Grundspiel ist bewusst härter, damit der Zeitsprung der Kern ist. Stand Run
 | `animal-render.js` | Tierhof: Ställe für Kühe, Schafe, Schweine, Hühner, Ziegen, Kaninchen, Enten, Alpakas, Bienen mit Trögen, Tränken, Tieren und Bots |
 | `minigames.js` | Minispiele (Sternenfang, Tontauben, Memory, Turmbau) als eigenes Canvas im Fenster |
 | `tutorial.js` | Seiten der ausführlichen Anleitung |
+| `minigames2.js` | 9 weitere Minispiele (Runde 10) |
+| `crafting.js` | Werkbank-Spiele: Rohr schmieden, Kugeln gießen, Zündschnur flechten, Linse schleifen |
+| `lessons.js` | Lehrgang: Etappen, Schritte, Animations-Video, Überblicksseiten |
 | `tools/sim.js` | Bot-Simulation für das Balancing (`HIT=0.5 TAPS=3 node tools/sim.js`) |
 | `tools/sim-rebirth.js` | Bot-Simulation mit Zeitsprüngen (`STALL=8 node tools/sim-rebirth.js`) |
 | `docs/rebirth-konzept.md` | Konzept Zeitsprung / Zeitwerkstatt |

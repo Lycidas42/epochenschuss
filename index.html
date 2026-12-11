@@ -103,6 +103,15 @@ input[type=range] { width: 100%; accent-color: var(--accent); height: 22px; marg
 .card.upg { position: relative; }
 .flyicon { position: fixed; z-index: 61; pointer-events: none; font-size: 30px; transform: translate(-50%,-50%); transition: transform .65s cubic-bezier(.3,.1,.4,1), opacity .65s; margin: -18px 0 0 -18px; }
 .mg-cv { width: 100%; max-width: 360px; display: block; margin: 0 auto; border-radius: 12px; aspect-ratio: 360 / 440; }
+#coach { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); width: min(96vw, 520px); z-index: 40; background: rgba(28,18,40,0.96); border: 2px solid #ffd23f; border-radius: 14px; padding: 8px 12px 10px; box-shadow: 0 6px 24px rgba(0,0,0,.5); font-size: 14px; }
+#coach .coach-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #ffd23f; font-weight: 700; }
+#coach .coach-x { background: none; border: 0; color: #fff; font-size: 16px; cursor: pointer; padding: 2px 6px; }
+#coach .coach-bar { height: 4px; background: rgba(255,255,255,.15); border-radius: 2px; margin: 4px 0 6px; overflow: hidden; } #coach .coach-bar i { display: block; height: 100%; background: #5ee07a; transition: width .4s; }
+#coach .coach-txt { line-height: 1.35; } #coach .btn { margin-top: 6px; }
+#coach.coach-ok { animation: coachOk .6s; } @keyframes coachOk { 0% { border-color: #5ee07a; transform: translateX(-50%) scale(1.04); } 100% { transform: translateX(-50%) scale(1); } }
+.tut-hl { outline: 3px solid #ffd23f !important; outline-offset: 2px; animation: tutHl 1s infinite; position: relative; z-index: 5; } @keyframes tutHl { 50% { outline-color: #ff8a3d; box-shadow: 0 0 0 8px rgba(255,210,63,.25); } }
+.lesson-video, .lesson-pic { display: block; width: 100%; max-width: 340px; height: auto; margin: 8px auto; border-radius: 12px; }
+.lesson-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; } .lesson-list .btn { text-align: left; } .lesson-lock { padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.05); color: rgba(255,255,255,.45); }
 .tut-ic { font-size: 44px; text-align: center; line-height: 1; margin-bottom: 4px; }
 .tut h2 { text-align: center; }
 .tut .muted.small { text-align: center; }
@@ -349,6 +358,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); height: 22px; marg
     <div id="tab-scores" class="tab"></div>
   </section>
 </div>
+<div id="coach" hidden></div>
 <div id="modal" hidden><div class="card" id="modalCard"></div></div>
 <div id="toast"></div>
 <div id="jumpFx" hidden></div>
@@ -363,6 +373,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); height: 22px; marg
 <script src="minigames2.js"></script>
 <script src="crafting.js"></script>
 <script src="tutorial.js"></script>
+<script src="lessons.js"></script>
 <script src="game.js"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

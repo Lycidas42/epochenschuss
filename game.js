@@ -4,13 +4,14 @@
   const J = window.JS;
   const $ = q => document.querySelector(q);
   const SAVE = 'jushoot-v2', SCORES = 'jushoot-scores';
-  const VERSION = '0.9.19'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
+  const VERSION = '0.9.20'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
   const G = 9.81e-3; // km/s²
 
   // ---------- Speichern ----------
   function store(key, val) { try { if (val === undefined) return JSON.parse(localStorage.getItem(key) || 'null'); localStorage.setItem(key, JSON.stringify(val)); } catch (e) { return null; } return null; }
   function load() { const s = store(SAVE); return s && s.v >= 2 ? J.migrate(s) : null; }
-  function save() { s.t = Date.now(); store(SAVE, s); updateScore(); }
+  function save() { if (lesson) return; s.t = Date.now(); store(SAVE, s); updateScore(); } // im Lehrgang wird nichts gespeichert
+  let lesson = null;
 
   let s = null;
   s = load() || fresh();
@@ -828,6 +829,7 @@
   function landChallenge(d) {
     chal.used++;
     if (chal.duel) return duelLand(d);
+    if (chal.tutc) return tutChalLand(d);
     if (chal.train) { if (chal.next) { chal.next = false; setTimeout(() => { if (chal && chal.train) { trainTarget(); chal.reward = null; } }, 600); } return; }
     const c = chal.c;
     const gx = chal.ground ? chal.ground.x : 0;
@@ -868,6 +870,7 @@
     if (phase === 'flight') flightStep(dt);
     if (phase === 'ageup' && view.ageFx) ageFxStep(dt);
     if (phase === 'win' && view.winFx) winFxStep(dt);
+    lessonTick(dt);
     if (phase === 'jump') jumpStep();
     if (phase === 'land' && phaseT > 1.3) finishShot();
     const tgt = phase === 'flight' || phase === 'land' ? (targetScale || view.scale) : autoScale() / zoom;
@@ -1468,6 +1471,113 @@
     });
   }
 
+  // ---------- Lehrgang (Runde 10, Nico): spielbare Etappen in einem Übungs-Spielstand ----------
+  const LS = () => (window.ESLesson ? ESLesson.STAGES : []);
+  const lessonDone = () => +(store('jushoot-lesson') || 0);
+  function goTab(t) { const b = document.querySelector('.tabs [data-tab="' + t + '"]'); if (b && tab !== t) b.click(); }
+  function swapState(ns) { s = ns; for (const k in obsYs) delete obsYs[k]; for (const k in hitMap) delete hitMap[k]; resAge = -1; farmSig = ''; view.record = s.runRec || 0; view.lastLand = null; view.trail = []; zoom = 1; setAngle(s.angle || 45); setPower(s.power || 100); syncObstacles(); }
+  function openLessonMenu() {
+    const done = lessonDone();
+    modal(`<div class="tut"><div class="tut-ic">🎓</div><h2>Lehrgang</h2><p class="muted small">Du spielst jede Etappe selbst, in einem Übungsspiel. Dein richtiger Spielstand bleibt unverändert.</p>
+      <div class="lesson-list">${LS().map((st, k) => k <= done ? `<button class="btn ${k < done ? 'sec' : ''}" data-lstart="${k}">${k < done ? '✓' : '▶'} ${st.icon} Etappe ${k + 1}: ${esc(st.name)}</button>` : `<div class="lesson-lock">🔒 Etappe ${k + 1}: ???</div>`).join('')}</div>
+      <div class="row" style="margin-top:8px"><button class="btn sec" data-menu="tut">📖 Text-Anleitung</button><button class="btn sec" data-close>Schließen</button></div></div>`);
+  }
+  function startLesson(k) {
+    const st = LS()[k]; if (!st || lesson || (phase !== 'idle' && phase !== 'aim')) return;
+    if (phase === 'aim') { phase = 'idle'; view.bar = null; }
+    if (st.pages) return showLessonPage(0);
+    if (chal) endChallenge();
+    lesson = { k, i: -1, tc: {}, hlT: 0, bak: { s, view: stageView, tab, events: view.events, stars: view.stars, boxes: view.boxes } };
+    view.events = []; view.stars = []; view.boxes = []; view.intro = null;
+    swapState(fresh('Übung'));
+    const T = lesson.T = { J, s: () => s, phase: () => phase, view: () => stageView, tab: () => tab, goTab, goView: v => { if (stageView !== v) setStageView(v); }, tutChal: k2 => tutChal(k2), tutDone: k2 => !!(lesson && lesson.tc[k2]) };
+    st.setup && st.setup(T);
+    if (stageView !== 'cannon') setStageView('cannon'); goTab('cannon');
+    computePreview(); updateFire(); sig = ''; renderAll();
+    modal(`<div class="tut"><div class="tut-ic">${st.icon}</div><h2>Etappe ${k + 1}: ${esc(st.name)}</h2><div class="muted small">ca. ${st.min} Minuten · ${st.steps.length} Schritte</div>
+      ${st.video ? '<canvas class="lesson-video" id="lessonVid" width="340" height="200"></canvas>' : ''}<p>${st.intro}</p>
+      <div class="row"><button class="btn sec" data-lquit>Abbrechen</button><button class="btn" data-lgo>Los geht’s!</button></div></div>`);
+    if (st.video) ESLesson.playVideo($('#lessonVid'), st.video);
+  }
+  function lessonStep() {
+    const st = LS()[lesson.k]; lesson.i++;
+    if (lesson.i >= st.steps.length) return lessonComplete();
+    const sp = st.steps[lesson.i]; sp.enter && sp.enter(lesson.T); sig = ''; renderAll(); renderCoach(); lesson.hlT = 0; lesson.scrolled = false;
+  }
+  function renderCoach() {
+    const el = $('#coach'); if (!lesson || lesson.i < 0) { el.hidden = true; document.querySelectorAll('.tut-hl').forEach(x => x.classList.remove('tut-hl')); return; }
+    const st = LS()[lesson.k], sp = st.steps[lesson.i];
+    el.innerHTML = `<div class="coach-top"><span>🎓 Etappe ${lesson.k + 1} · Schritt ${lesson.i + 1}/${st.steps.length}</span><button class="coach-x" data-lquit aria-label="Lehrgang beenden">✕</button></div>
+      <div class="coach-bar"><i style="width:${Math.round(lesson.i / st.steps.length * 100)}%"></i></div><div class="coach-txt">${sp.text}</div>${sp.manual ? '<button class="btn small" data-lnext>Weiter →</button>' : ''}`;
+    el.hidden = false;
+  }
+  function lessonTick(dt) {
+    if (!lesson || lesson.i < 0 || !$('#modal').hidden) return;
+    const sp = LS()[lesson.k].steps[lesson.i]; if (!sp) return;
+    sp.tick && sp.tick(lesson.T, dt);
+    if ((lesson.hlT -= dt) <= 0) { lesson.hlT = 0.4; document.querySelectorAll('.tut-hl').forEach(x => x.classList.remove('tut-hl')); if (sp.hl) { const e = [...document.querySelectorAll(sp.hl)].find(x => x.offsetParent); if (e) { e.classList.add('tut-hl'); if (!lesson.scrolled) { lesson.scrolled = true; const r = e.getBoundingClientRect(); if (r.top < 120 || r.bottom > innerHeight - 10) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); } } } }
+    if (!sp.manual && phase !== 'flight' && sp.check(lesson.T)) { sfx('perfect'); const c = $('#coach'); c.classList.remove('coach-ok'); void c.offsetWidth; c.classList.add('coach-ok'); lessonStep(); }
+  }
+  function lessonRestore() {
+    const b = lesson.bak; lesson = null;
+    if (chal) { chal = null; view.chal = null; $('#chalExit').hidden = true; }
+    phase = 'idle'; view.ball = null; view.bar = null; view.flyers = []; shot = null;
+    swapState(b.s); view.events = b.events || []; view.stars = b.stars || []; view.boxes = b.boxes || [];
+    renderCoach(); setStageView(b.view); goTab(b.tab); computePreview(); updateFire(); sig = ''; renderAll();
+  }
+  function lessonComplete() {
+    const k = lesson.k; lessonRestore(); lessonFinish(k);
+  }
+  function lessonFinish(k) {
+    if (lessonDone() < k + 1) store('jushoot-lesson', k + 1);
+    const nx = LS()[k + 1]; sfx('up');
+    modal(`<div class="tut"><div class="tut-ic">🎉</div><h2>Etappe ${k + 1} geschafft!</h2>${nx ? `<p>Neu freigeschaltet: <b>${nx.icon} Etappe ${k + 2}: ${esc(nx.name)}</b></p>` : '<p><b>Lehrgang abgeschlossen!</b> Du kennst jetzt alles. Viel Spaß beim Weg zu 1.000 km!</p>'}
+      <p class="muted small">Alle Etappen kannst du jederzeit unter ⚙️ → 🎓 Lehrgang wiederholen.</p>
+      <div class="row">${nx ? `<button class="btn sec" data-close>Später</button><button class="btn" data-lstart="${k + 1}">Weiter zu Etappe ${k + 2}</button>` : '<button class="btn" data-close>Los geht’s!</button>'}</div></div>`);
+  }
+  // Übungs-Challenges der Etappe „Challenges“
+  function tutChal(kind) {
+    if (chal) { chal = null; view.chal = null; }
+    if (stageView !== 'cannon') setStageView('cannon');
+    const R = J.stats(s).range, names = { ground: 'Probe 1: Zielfeld', fly: 'Probe 2: Ballon', tower: 'Probe 3: Turm' };
+    chal = { c: { id: 'tut-' + kind, type: kind, name: names[kind], tries: Infinity, move: 0 }, used: 0, tutc: kind, targets: null, ground: null };
+    if (kind === 'ground') { chal.c.at = R * 0.62; chal.c.w = R * 0.07; chal.ground = { at: chal.c.at, w: chal.c.w, x: chal.c.at, move: 0, sp: 1, ph: 0 }; }
+    if (kind === 'fly') { const x = R * 0.45, y = R * 0.17, r = R * 0.035; chal.c.targets = [[x, y]]; chal.c.r = r; chal.targets = [{ x, y, bx: x, by: y, kind: null, hi: null, r, hit: false, ph: 0 }]; }
+    if (kind === 'tower') { const at = R * 0.5, u = at * 0.07, hp = J.stats(s).dmg * 0.9; const ps = [['block', 0, 0, 1.4, 1.4, -1], ['block', 0.2, 1.4, 1, 1, 0]].map(([kd, dx, y, w, h, on]) => ({ kind: kd, x: at + dx * u, y: y * u, w: w * u, h: h * u, on, mv: null, hp }));
+      const o = { id: 'chal', age: s.age, vis: VIS(s.age), at, u, parts: ps, name: names.tower, end: Math.max(...ps.map(p => p.x + p.w)), top: Math.max(...ps.map(p => p.y + p.h)) };
+      chal.tower = o; chal.hp = ps.map(p => p.hp); chal.hit = []; chal.ys = ps.map((p, i) => J.partLevel(o, chal.hp, i)); }
+    view.chal = chal; view.lastLand = null; view.trail = []; zoom = 1; computePreview();
+  }
+  function tutChalLand(d) {
+    const c = chal.c, k = chal.tutc, gx = chal.ground ? chal.ground.x : 0;
+    const ok = k === 'ground' ? Math.abs(d - gx) <= c.w : k === 'tower' ? chal.hp.every(h => h <= 0) : chal.targets.every(t => t.hit);
+    if (k === 'ground') floatText(toScreen(d, 0)[0], view.groundY - 70, ok ? 'Volltreffer!' : (d < gx ? 'Zu kurz' : 'Zu weit'), ok ? '#5ee07a' : '#ffb3aa', 16);
+    if (ok) { sfx('up'); floatText(view.W / 2, view.groundY * 0.45, '✓ Probe geschafft!', '#5ee07a', 20); const L = lesson; setTimeout(() => { if (lesson !== L) return; if (L) L.tc[k] = true; chal = null; view.chal = null; computePreview(); }, 900); }
+  }
+  // Etappe „Überblick“: Seiten mit kleinen Bildern
+  function showLessonPage(i) {
+    const P = ESLesson.PAGES, p = P[i], k = LS().findIndex(x => x.pages);
+    modal(`<div class="tut"><canvas class="lesson-pic" data-lpic="${p.pic}" width="300" height="130"></canvas><h2>${esc(p.title)}</h2><div class="muted small">Seite ${i + 1} von ${P.length}</div><div class="tut-body"><p>${p.body}</p></div>
+      <div class="tut-dots">${P.map((q, j) => `<button class="${j === i ? 'on' : ''}" data-lpage="${j}" aria-label="${esc(q.title)}">${j + 1}</button>`).join('')}</div>
+      <div class="row tut-nav">${i > 0 ? `<button class="btn sec" data-lpage="${i - 1}">← Zurück</button>` : '<button class="btn sec" data-close>Schließen</button>'}${i < P.length - 1 ? `<button class="btn" data-lpage="${i + 1}">Weiter →</button>` : `<button class="btn" data-lfin="${k}">Fertig!</button>`}</div></div>`);
+    drawLessonPic($('.lesson-pic'), p.pic);
+  }
+  function drawLessonPic(cv, pic) {
+    const c = cv.getContext('2d'), W = cv.width, H = cv.height, sub = (fn, x, y, w, h) => { const t = document.createElement('canvas'); t.width = w * 2; t.height = h * 2; fn(t); c.drawImage(t, x, y, w, h); };
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#3a2a4a'); g.addColorStop(1, '#5a3a2a'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    const big = (t, x, y, sz, col) => { c.font = `800 ${sz}px Fredoka, system-ui, sans-serif`; c.fillStyle = col || '#ffd23f'; c.fillText(t, x, y); };
+    if (pic === 'goal') { big('1.000 km', W / 2, H / 2 - 8, 40); c.strokeStyle = 'rgba(255,255,255,0.6)'; c.setLineDash([4, 6]); c.lineWidth = 3; c.beginPath(); c.moveTo(20, H - 20); c.quadraticCurveTo(W / 2, -30, W - 20, H - 20); c.stroke(); c.setLineDash([]); big('🏁', W - 24, H - 34, 26); big('💥', 26, H - 30, 22); }
+    else if (pic === 'ages') [0, 3, 7, 12].forEach((a, q) => { sub(t => R.previewPlayer(t, J.AGES[a].gun, 0), 12 + q * 72, 6, 62, 72); c.font = '700 11px Fredoka, sans-serif'; c.fillStyle = '#fff'; c.fillText(J.AGES[a].name, 43 + q * 72, 98); c.fillText(q < 3 ? '→' : '', 79 + q * 72, 40); });
+    else if (pic === 'cannon') { big('⬆️', 50, 50, 34); ['🔩 Rohr', '⚙️ Form', '🧶 Lunte', '🔭 Visier'].forEach((t, q) => { c.font = '700 14px Fredoka, sans-serif'; c.fillStyle = '#fff'; c.fillText(t, 110 + (q % 2) * 110, 40 + Math.floor(q / 2) * 44); }); c.font = '600 12px Fredoka, sans-serif'; c.fillStyle = '#ffd23f'; c.fillText('Schusskraft · Wucht · Zielhilfe · Glück', W / 2, H - 16); }
+    else if (pic === 'res') { const n = 4; for (let q = 0; q < n; q++) { c.fillStyle = 'rgba(255,255,255,0.1)'; c.fillRect(14 + q * 70, 18, 62, 80); { const im = new Image(), xx = 25 + q * 70; im.onload = () => c.drawImage(im, xx, 30, 40, 40); im.src = ICONS.iconURL(q); } c.font = '700 11px Fredoka, sans-serif'; c.fillStyle = '#fff'; c.fillText(J.MATS[q].name, 45 + q * 70, 86); } big('👷 ⛏️', W / 2, H - 14, 16, '#fff'); }
+    else if (pic === 'shop') { ['std', 'melone', 'planet', 'disko'].forEach((id, q) => sub(t => R.previewBall(t, id), 12 + q * 50, 20, 44, 44)); sub(t => R.drawShrine(t, J.SHRINE[0].k, 0), 220, 14, 70, 70); big('🏹 💣 🤖', W / 2, H - 22, 20, '#fff'); }
+    else if (pic === 'farm') big('🌱 💧 🌾 🐔 🐄', W / 2, H / 2, 30, '#fff');
+    else if (pic === 'chal') big('🏆 🏋️ 🎮 ⚔️', W / 2, H / 2, 32, '#fff');
+    else if (pic === 'jump') { big('💠', W / 2, H / 2 - 6, 50); c.font = '700 13px Fredoka, sans-serif'; c.fillStyle = '#fff'; c.fillText('Zeitsplitter → Zeitwerkstatt', W / 2, H - 16); }
+    else big('🌪️ 🐦 🎁 ⭐', W / 2, H / 2, 32, '#fff');
+  }
+
   // ---------- Werkbank (Runde 10): Gold bezahlen, Minispiel, bei Erfolg Teil eine Stufe höher (bei Misserfolg halbes Gold zurück) ----------
   function startCraft(id) {
     const d = J.CRAFTS.find(x => x.id === id), cost = J.craftCost(s, id); if (!d || !J.payCraft(s, id)) return;
@@ -1600,7 +1710,7 @@
         ${[['hitbox', 'Trefferzonen anzeigen'], ['fullPreview', 'Ganze Flugbahn zeigen'], ['autoPerfect', 'Immer perfekt auslösen'], ['slowmo', 'Zeitlupe'], ['noEvents', 'Keine Ereignisse'], ['info', 'Debug-Infos']].map(([k, t]) => `<label><input type="checkbox" data-dev="${k}" ${dev[k] ? 'checked' : ''}> ${t}</label>`).join('')}
       </div>` : ''}
       <h3 style="margin:14px 0 4px">Hilfe</h3>
-      <div class="row"><button class="btn sec" data-menu="tut">📖 Anleitung</button></div>
+      <div class="row"><button class="btn sec" data-menu="lesson">🎓 Lehrgang</button><button class="btn sec" data-menu="tut">📖 Anleitung</button></div>${lesson ? '<div class="row"><button class="btn" data-lquit>Lehrgang beenden</button></div>' : ''}
       <h3 style="margin:14px 0 4px">Spielstand</h3>
       <div class="row"><button class="btn sec" data-menu="newplayer">Neuer Spieler</button><button class="btn sec" data-menu="reset" style="background:#8f2f25">Neu beginnen</button></div>
       <p class="muted" style="margin-top:14px">Epochenschuss · Version ${VERSION}${DEV ? ' · Entwickler-Version' : ''} · Spielstand liegt nur auf diesem Gerät.</p>
@@ -1714,17 +1824,26 @@
     syncObstacles(); spawnEvent(); spawnStars(); computePreview(); save(); closeModal(); sig = ''; renderAll();
     toast('Zeitalter: ' + J.AGES[s.age].name);
   }
+  $('#coach').addEventListener('click', e => { if (e.target.closest('[data-lquit]')) { if (lesson) lessonRestore(); } else if (e.target.closest('[data-lnext]')) lessonStep(); });
   $('#modal').addEventListener('click', e => {
     if (e.target.id === 'modal' || e.target.closest('[data-close]')) { closeModal(); return; }
     const sk = e.target.closest('[data-skin]'); if (sk) { pickSkin(+sk.dataset.skin); return; }
     const ch = e.target.closest('[data-chal]'); if (ch) { closeModal(); startChallenge(ch.dataset.chal); return; }
     const tdo = e.target.closest('[data-dotrade]'); if (tdo && !tdo.disabled) { const [i, j] = tdo.dataset.dotrade.split(':').map(Number); const n = J.trade(s, i, j); closeModal(); if (n) { sfx('buy'); toast('Getauscht: ' + ic(j) + ' +' + J.fmtNum(n) + ' ' + esc(J.MATS[j].name)); save(); sig = ''; renderAll(); updateResGrid(true); } return; }
+    const ls = e.target.closest('[data-lstart]'); if (ls) { closeModal(); startLesson(+ls.dataset.lstart); return; }
+    if (e.target.closest('[data-lgo]')) { closeModal(); lessonStep(); return; }
+    if (e.target.closest('[data-lquit]')) { closeModal(); if (lesson) lessonRestore(); return; }
+    if (e.target.closest('[data-lskip]')) { store('jushoot-lesson-skip', 1); closeModal(); toast('Den Lehrgang findest du jederzeit unter ⚙️ → 🎓 Lehrgang.'); return; }
+    const lp = e.target.closest('[data-lpage]'); if (lp) { showLessonPage(+lp.dataset.lpage); return; }
+    const lf = e.target.closest('[data-lfin]'); if (lf) { lessonFinish(+lf.dataset.lfin); return; }
     const dg = e.target.closest('[data-duelgo]'); if (dg) { const n = [$('#duelN1').value.trim() || 'Spieler 1', $('#duelN2').value.trim() || 'Spieler 2']; s.meta.duelN = n; closeModal(); startDuel(dg.dataset.duelgo, n); return; }
     const dr = e.target.closest('[data-duelre]'); if (dr) { closeModal(); startDuel(dr.dataset.duelre, view.duelRe || ['Spieler 1', 'Spieler 2']); return; }
     const tu = e.target.closest('[data-tut]'); if (tu) { showTut(+tu.dataset.tut, false); return; }
     const m = e.target.closest('[data-menu]'); if (!m) return;
     const k = m.dataset.menu;
     if (k === 'tut') { showTut(0); return; }
+    if (k === 'lesson') { if (!lesson) openLessonMenu(); return; }
+    if (lesson) return; // im Übungsspiel keine Test- oder Reset-Funktionen
     if (!DEV && !['sound', 'newplayer', 'reset', 'tut'].includes(k)) return;
     const cost = J.upgCost(s.age, 3, J.P.steps - 1);
     if (k === 'gold10') { s.gold = Math.max(s.gold * 10, cost.gold * 5); toast('Gold: ' + J.fmtNum(s.gold)); }
@@ -1781,7 +1900,9 @@
   layout(); setAngle(s.angle || 45); setPower(s.power || 100); syncObstacles(); spawnEvent(); spawnStars();
   view.scale = autoScale(); computePreview(); updateFire(); renderAll();
   if (away && away.dt > 30) offlineToast(away);
-  const tutNow = s.shots === 0 && window.ESTut && !tutSeen().ziel; if (tutNow) showTut(0);
+  const tutNow = s.shots === 0 && window.ESLesson && !lessonDone() && !store('jushoot-lesson-skip');
+  if (tutNow) modal(`<div class="tut"><div class="tut-ic">🎓</div><h2>Willkommen bei Epochenschuss!</h2><p>Der <b>Lehrgang</b> zeigt dir in kurzen Etappen alles, was du wissen musst. Du spielst dabei selbst mit (zusammen ca. 10 Minuten). Jede Etappe schaltet die nächste frei.</p>
+    <p class="muted small">Du kannst ihn auch später starten: ⚙️ → 🎓 Lehrgang.</p><div class="row"><button class="btn sec" data-lskip>Überspringen</button><button class="btn" data-lstart="0">Etappe 1 starten</button></div></div>`);
   if (s.shots === 0 && !tutNow) toast('Tippe <b>Laden</b>, dann im <b style="color:#5ee07a">grünen Bereich</b> auslösen. Triff jedes Teil der Hindernisse.');
   // Nur in der Entwickler-Version: Zugriff für automatische Tests in der Konsole
   if (DEV) window.ES = { R, spawnEvent, get s() { return s; }, view, J, startChallenge, setStageView, onFire, release, startRift, trainDone: () => trainDone(), setAngle, setPower, jumpToAge, doJump, startWinShow, renderAll, get phase() { return phase; } };

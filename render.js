@@ -2537,6 +2537,7 @@
         return;
       }
       if (ch.duel) { drawDuelHud(v, ch.duel); return; }
+      if (ch.tutc) { if (v.phase !== 'aim') label(W / 2, 58, '🎓 ' + ch.c.name, 'rgba(40,110,70,0.9)'); return; }
       const t = ch.c.name + ' · Versuch ' + Math.min(ch.c.tries, ch.used + 1) + '/' + ch.c.tries + (ch.targets ? ' · Ziele ' + ch.targets.filter(x => x.hit).length + '/' + ch.targets.length : '') + (ch.tower ? ' · Teile ' + ch.hp.filter(h => h <= 0).length + '/' + ch.hp.length : '');
       if (v.phase !== 'aim') label(W / 2, 58, '🏆 ' + t, 'rgba(90,40,120,0.85)');
     }
