@@ -4,7 +4,7 @@
   const J = window.JS;
   const $ = q => document.querySelector(q);
   const SAVE = 'jushoot-v2', SCORES = 'jushoot-scores';
-  const VERSION = '0.9.18'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
+  const VERSION = '0.9.19'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
   const G = 9.81e-3; // km/s²
 
   // ---------- Speichern ----------
@@ -111,6 +111,7 @@
       const c = chal.c; let xm = 0, ym = 0;
       if (c.type === 'ground') { xm = c.at * (1 + (c.move || 0)) * 1.2; ym = c.at * 0.3; }
       else if (c.type === 'tower') { xm = chal.tower.end * 1.25; ym = Math.max(chal.tower.top * 1.5, xm * 0.25); }
+      else if (c.type === 'free') { const st = J.stats(s); xm = st.range * 1.05; ym = st.range * 0.3; }
       else if (c.type === 'bounce') { xm = c.at * (1 + c.move) * 1.25; c.targets.forEach(t => { xm = Math.max(xm, t[0] * 1.15); }); ym = c.ceil * 1.12; }
       else c.targets.forEach(t => { xm = Math.max(xm, t[0] * (1 + (c.move || 0)) * 1.15); ym = Math.max(ym, Math.max(t[1], t[3] || 0) * 1.35); });
       return fitScale(xm, ym);
@@ -761,6 +762,64 @@
       return;
     }
   }
+  // ---------- Duell (Runde 10): zwei Spieler am selben Gerät, abwechselnd ----------
+  const DUELS = [
+    { id: 'zerstoer', icon: '💥', name: 'Wer zerstört zuerst?', desc: 'Jeder hat den gleichen Turm. Ihr schießt abwechselnd. Wer seinen Turm zuerst ganz zerstört, gewinnt.' },
+    { id: 'wenig', icon: '🎯', name: 'Wenigste Schüsse', desc: 'Erst schießt Spieler 1 seinen Turm kaputt, dann Spieler 2. Wer weniger Schüsse braucht, gewinnt.' },
+    { id: 'weit', icon: '🚀', name: 'Weitester Schuss', desc: 'Jeder hat 3 Schüsse, abwechselnd. Der weiteste Schuss gewinnt.' },
+  ];
+  const DUEL_MAX = 15;
+  function duelSetup(mode) {
+    modal(`<h2>⚔️ Duell: ${esc(DUELS.find(d => d.id === mode).name)}</h2><p class="muted">${esc(DUELS.find(d => d.id === mode).desc)} Ihr spielt am selben Gerät und gebt es nach jedem Schuss weiter.</p>
+      <div class="duel-names"><label>🔴 <input id="duelN1" maxlength="12" value="${esc((s.meta.duelN || [])[0] || 'Spieler 1')}"></label><label>🔵 <input id="duelN2" maxlength="12" value="${esc((s.meta.duelN || [])[1] || 'Spieler 2')}"></label></div>
+      <div class="row"><button class="btn" data-duelgo="${mode}">Los geht's</button><button class="btn sec" data-close>Abbrechen</button></div>`);
+  }
+  function duelTower() { // gleicher Turm für beide, passend zur aktuellen Kanone
+    const st = J.stats(s), R = st.range, at = R * 0.55, u = at * 0.06, hp = st.dmg * 1.6;
+    const parts = [['block', 0, 0, 1.4, 1.2, -1], ['block', 0.2, 1.2, 1, 1.1, 0], ['block', 0.3, 2.3, 0.8, 0.9, 1], ['wall', 2.2, 0, 0.6, 2.2, -1], ['target', 2.0, 2.2, 1, 1, 3]];
+    const ps = parts.map(([kind, dx, y, w, h, on]) => ({ kind, x: at + dx * u, y: y * u, w: w * u, h: h * u, on, mv: null, hp }));
+    return { id: 'chal', age: s.age, vis: VIS(s.age), at, u, parts: ps, name: 'Duell-Turm', end: Math.max(...ps.map(p => p.x + p.w)), top: Math.max(...ps.map(p => p.y + p.h)) };
+  }
+  function startDuel(mode, names) {
+    if (phase !== 'idle') return; if (chal) endChallenge(); if (stageView !== 'cannon') setStageView('cannon');
+    const D = { mode, names, turn: 0, shots: [0, 0], best: [0, 0], fin: [null, null], over: false, flash: 2.2 };
+    chal = { c: { id: 'duel', type: mode === 'weit' ? 'free' : 'tower', name: 'Duell', tries: Infinity, targets: [] }, used: 0, duel: D, targets: null, ground: null };
+    if (mode !== 'weit') { const o = duelTower(); chal.tower = o; D.st = [0, 1].map(() => ({ hp: o.parts.map(p => p.hp), ys: o.parts.map(() => 0), hit: [] })); duelLoad(0); }
+    D.line = p => mode === 'weit' ? 'Schuss ' + Math.min(3, D.shots[p]) + '/3 · Bester ' + (D.best[p] ? J.fmtKm(D.best[p]) : '–') : (D.fin[p] != null ? '✓ ' + D.fin[p] + ' Schüsse' : D.shots[p] + ' Schüsse · Teile ' + (D.st ? D.st[p].hp.filter(h => h <= 0).length : 0) + '/' + (chal.tower ? chal.tower.parts.length : 0));
+    pausedEvent = view.events; view.intro = null; view.chal = chal; view.events = []; view.stars = []; view.boxes = []; view.lastLand = null; view.trail = []; zoom = 1;
+    $('#chalExit').hidden = false; computePreview(); renderAll(); sfx('up');
+  }
+  function duelLoad(p) { const D = chal.duel, o = chal.tower; if (!o) return; chal.hp = D.st[p].hp; chal.ys = D.st[p].ys; chal.hit = D.st[p].hit; o.parts.forEach((pp, i) => { chal.ys[i] = J.partLevel(o, chal.hp, i); }); }
+  function duelLand(d) {
+    const D = chal.duel, p = D.turn; D.shots[p]++;
+    let next = 1 - p, end = false;
+    if (D.mode === 'weit') {
+      const [sx] = toScreen(d, 0); if (d > D.best[p]) { D.best[p] = d; floatText(sx, view.groundY - 70, 'Neue Bestweite: ' + J.fmtKm(d), '#ffd23f', 16); } else floatText(sx, view.groundY - 70, J.fmtKm(d), '#fff', 15);
+      end = D.shots[0] >= 3 && D.shots[1] >= 3;
+    } else {
+      if (D.fin[p] == null && chal.hp.every(h => h <= 0)) { D.fin[p] = D.shots[p]; floatText(view.W / 2, view.groundY * 0.5, D.names[p] + ': Turm zerstört!', '#ffd23f', 18); sfx('perfect'); }
+      if (D.mode === 'zerstoer') { if (p === 1) end = D.fin[0] != null || D.fin[1] != null || D.shots[1] >= DUEL_MAX; }
+      else { // wenig: erst Spieler 1 komplett, dann Spieler 2
+        if (p === 0) next = D.fin[0] != null || D.shots[0] >= DUEL_MAX ? 1 : 0;
+        else { const lim = D.fin[0] != null ? D.fin[0] : DUEL_MAX; end = D.fin[1] != null || D.shots[1] >= lim; next = 1; }
+      }
+    }
+    if (end) { D.over = true; setTimeout(duelEnd, 1100); return; }
+    if (next !== p) setTimeout(() => { if (!chal || chal.duel !== D) return; D.turn = next; duelLoad(next); D.flash = 2.2; sfx('click'); computePreview(); }, 900);
+  }
+  function duelEnd() {
+    const D = chal && chal.duel; if (!D) return;
+    let w = -1, why = '';
+    if (D.mode === 'weit') { w = D.best[0] > D.best[1] ? 0 : D.best[1] > D.best[0] ? 1 : -1; why = D.names[0] + ': ' + J.fmtKm(D.best[0]) + ' · ' + D.names[1] + ': ' + J.fmtKm(D.best[1]); }
+    else {
+      const f = D.fin, left = q => D.st[q].hp.filter(h => h > 0).length;
+      if (f[0] != null && f[1] != null) w = f[0] < f[1] ? 0 : f[1] < f[0] ? 1 : -1; else if (f[0] != null) w = 0; else if (f[1] != null) w = 1; else w = left(0) < left(1) ? 0 : left(1) < left(0) ? 1 : -1;
+      why = [0, 1].map(q => D.names[q] + ': ' + (f[q] != null ? f[q] + ' Schüsse' : left(q) + ' Teile übrig')).join(' · ');
+    }
+    const mode = D.mode, names = D.names; endChallenge(); sfx(w >= 0 ? 'perfect' : 'up');
+    modal(`<h2>${w >= 0 ? '🏆 ' + esc(names[w]) + ' gewinnt!' : '🤝 Unentschieden!'}</h2><p>${esc(why)}</p><div class="row"><button class="btn" data-duelre="${mode}">Revanche</button><button class="btn sec" data-close>Schließen</button></div>`);
+    view.duelRe = names;
+  }
   function endChallenge() {
     chal = null; view.chal = null; $('#chalExit').hidden = true; view.lastLand = null; view.trail = [];
     view.events = pausedEvent || []; pausedEvent = null; view.intro = null; // kein neues Ereignis direkt nach der Challenge
@@ -768,6 +827,7 @@
   }
   function landChallenge(d) {
     chal.used++;
+    if (chal.duel) return duelLand(d);
     if (chal.train) { if (chal.next) { chal.next = false; setTimeout(() => { if (chal && chal.train) { trainTarget(); chal.reward = null; } }, 600); } return; }
     const c = chal.c;
     const gx = chal.ground ? chal.ground.x : 0;
@@ -847,7 +907,7 @@
     view.parts = view.parts.filter(p => p.life > 0);
     view.texts.forEach(t => { t.y -= 26 * dt; t.life -= dt; });
     view.texts = view.texts.filter(t => t.life > 0);
-    const realAge = view.ageFx && view.ageFx.t < 1.1 ? view.ageFx.from : s.age; view.age = VIS(realAge); view.gun = GUN(realAge); view.realAge = realAge; view.angle = s.angle; view.phase = phase; view.cur = VCUR(s.cur); view.dev = dev; view.skins = {}; [view.ageFx && view.ageFx.to, view.ageFx && view.ageFx.from, realAge].forEach(a => { if (a != null) view.skins[GUN(a)] = s.meta.skins[a] || 0; }); view.shrineK = [...new Set((s.shrines || []).map(x => x.k))]; { const L = shrineLay(view.chal && !view.chal.train ? 0 : view.shrineK.length), tx = view.x0b + L.space; view.shrineLay = L; if (Math.abs(view.x0 - tx) > 0.3) { view.x0 = Math.abs(view.x0 - tx) < 1 ? tx : view.x0 + (tx - view.x0) * Math.min(1, dt * 5); if (!view.rocket) view.playerX = shootX(); } } view.trainN = s.meta.train.n; view.craft = s.meta.craft || {}; if (view.craftFx && (view.craftFx.t += dt) > 3) view.craftFx = null; view.tints = {}; [view.ageFx && view.ageFx.to, view.ageFx && view.ageFx.from, realAge].forEach(a => { if (a != null) { const t = J.colorOf(s, a); if (t) view.tints[GUN(a)] = t; } }); view.ballSkin = J.skinMeta(s).balls.sel; R.setPileSkin && R.setPileSkin(s.ammoSel === 'kugel' || !s.ammoSel ? view.ballSkin : null);
+    const realAge = view.ageFx && view.ageFx.t < 1.1 ? view.ageFx.from : s.age; view.age = VIS(realAge); view.gun = GUN(realAge); view.realAge = realAge; view.angle = s.angle; view.phase = phase; view.cur = VCUR(s.cur); view.dev = dev; view.skins = {}; [view.ageFx && view.ageFx.to, view.ageFx && view.ageFx.from, realAge].forEach(a => { if (a != null) view.skins[GUN(a)] = s.meta.skins[a] || 0; }); view.shrineK = [...new Set((s.shrines || []).map(x => x.k))]; { const L = shrineLay(view.chal && !view.chal.train ? 0 : view.shrineK.length), tx = view.x0b + L.space; view.shrineLay = L; if (Math.abs(view.x0 - tx) > 0.3) { view.x0 = Math.abs(view.x0 - tx) < 1 ? tx : view.x0 + (tx - view.x0) * Math.min(1, dt * 5); if (!view.rocket) view.playerX = shootX(); } } view.trainN = s.meta.train.n; if (chal && chal.duel && chal.duel.flash > 0) chal.duel.flash -= dt; view.craft = s.meta.craft || {}; if (view.craftFx && (view.craftFx.t += dt) > 3) view.craftFx = null; view.tints = {}; [view.ageFx && view.ageFx.to, view.ageFx && view.ageFx.from, realAge].forEach(a => { if (a != null) { const t = J.colorOf(s, a); if (t) view.tints[GUN(a)] = t; } }); if (chal && chal.duel) view.tints[GUN(realAge)] = J.OUTFIT_COLS[chal.duel.turn ? 1 : 0]; view.ballSkin = J.skinMeta(s).balls.sel; R.setPileSkin && R.setPileSkin(s.ammoSel === 'kugel' || !s.ammoSel ? view.ballSkin : null);
     if (dev.info) { const st = J.stats(s); view.info = [`${Math.round(fps)} fps · Zoom ×${zoom.toFixed(2)} · ${Math.round(view.scale)} px/km`, `Reichweite ${J.fmtKm(st.range)} · bei ${s.angle}°/${s.power} %: ${J.fmtKm(reachNow())}`, `Schaden ${J.fmtNum(st.dmg)} · Zone ${Math.round(st.zone * 100)} % · Vorschau ${Math.round(st.preview * 100)} %`, `Schüsse ${s.shots} · Ereignis ${view.events.map(e => e.type).join('+') || '–'}`]; } else view.info = null;
     if (onCanvas()) R.draw(view);
     if (stageView === 'res') drawResStage(dt);
@@ -1254,6 +1314,7 @@
       h += '<h4 class="sub" style="margin-top:2px">🎮 Minispiele</h4><div class="muted small" style="margin:-2px 2px 8px">Kurze Spiele zwischendurch. Geschafft gibt es Gold und dauerhaft +1 % Schaden, Reichweite oder Gold (zufällig). Danach kurz Pause.</div>';
       h += '<div class="mg-grid">' + ESMini.GAMES.map(g => { const cd = mgCool(g.id);
         return `<button class="mg-tile" data-mg="${g.id}" ${cd ? 'disabled' : ''} title="${esc(g.desc)}"><span class="mg-ic">${g.icon}</span><b>${esc(g.name)}</b><small>${cd ? '⏳ ' + Math.ceil(cd / 60) + ' min' : 'Spielen'}</small></button>`; }).join('') + '</div>';
+      h += '<h4 class="sub">⚔️ Duell zu zweit</h4><div class="muted small" style="margin:-2px 2px 8px">Spielt abwechselnd am selben Gerät gegeneinander.</div><div class="mg-grid">' + DUELS.map(d => `<button class="mg-tile" data-duel="${d.id}" ${phase === 'idle' ? '' : 'disabled'} title="${esc(d.desc)}"><span class="mg-ic">${d.icon}</span><b>${esc(d.name)}</b><small>Starten</small></button>`).join('') + '</div>';
       h += '<h4 class="sub">🏆 Challenges</h4>';
     }
     h += '<div class="muted" style="margin-bottom:8px">Challenges kannst du jederzeit spielen. Jede bringt einen dauerhaften Bonus und ist danach abgeschlossen.</div>';
@@ -1613,6 +1674,7 @@
     else if (bt.dataset.chal) startChallenge(bt.dataset.chal);
     else if (bt.dataset.mg) startMini(bt.dataset.mg);
     else if (bt.dataset.craft) startCraft(bt.dataset.craft);
+    else if (bt.dataset.duel) duelSetup(bt.dataset.duel);
     else if (bt.dataset.ammo) { if (J.buyAmmo(s, bt.dataset.ammo)) { const a = J.AMMO.find(x => x.id === bt.dataset.ammo); buyFx(bt, 'ammo', a); s.ammoSel = a.id; sfx('buy'); toast(a.icon + ' ' + J.AMMO_PACK + '× ' + esc(a.name) + ' gekauft und geladen'); save(); sig = ''; renderAll(); } }
     else if (bt.dataset.shrine) { const o = J.buyShrine(s, +bt.dataset.shrine); if (o) { buyFx(bt, 'star'); sfx('up'); toast('⛩️ Schrein aufgestellt: <b>' + esc(J.shrineText(o)) + '</b>'); computePreview(); save(); sig = ''; renderAll(); } }
     else if (bt.dataset.color) { const r = J.buyColor(s, bt.dataset.color); if (r) { if (r === 'buy') { buyFx(bt, 'star'); sfx('buy'); toast('👕 Neuer Look gekauft und angezogen'); } else sfx('click'); save(); sig = ''; renderAll(); } }
@@ -1657,6 +1719,8 @@
     const sk = e.target.closest('[data-skin]'); if (sk) { pickSkin(+sk.dataset.skin); return; }
     const ch = e.target.closest('[data-chal]'); if (ch) { closeModal(); startChallenge(ch.dataset.chal); return; }
     const tdo = e.target.closest('[data-dotrade]'); if (tdo && !tdo.disabled) { const [i, j] = tdo.dataset.dotrade.split(':').map(Number); const n = J.trade(s, i, j); closeModal(); if (n) { sfx('buy'); toast('Getauscht: ' + ic(j) + ' +' + J.fmtNum(n) + ' ' + esc(J.MATS[j].name)); save(); sig = ''; renderAll(); updateResGrid(true); } return; }
+    const dg = e.target.closest('[data-duelgo]'); if (dg) { const n = [$('#duelN1').value.trim() || 'Spieler 1', $('#duelN2').value.trim() || 'Spieler 2']; s.meta.duelN = n; closeModal(); startDuel(dg.dataset.duelgo, n); return; }
+    const dr = e.target.closest('[data-duelre]'); if (dr) { closeModal(); startDuel(dr.dataset.duelre, view.duelRe || ['Spieler 1', 'Spieler 2']); return; }
     const tu = e.target.closest('[data-tut]'); if (tu) { showTut(+tu.dataset.tut, false); return; }
     const m = e.target.closest('[data-menu]'); if (!m) return;
     const k = m.dataset.menu;

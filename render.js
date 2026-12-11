@@ -2536,8 +2536,26 @@
         }
         return;
       }
+      if (ch.duel) { drawDuelHud(v, ch.duel); return; }
       const t = ch.c.name + ' · Versuch ' + Math.min(ch.c.tries, ch.used + 1) + '/' + ch.c.tries + (ch.targets ? ' · Ziele ' + ch.targets.filter(x => x.hit).length + '/' + ch.targets.length : '') + (ch.tower ? ' · Teile ' + ch.hp.filter(h => h <= 0).length + '/' + ch.hp.length : '');
       if (v.phase !== 'aim') label(W / 2, 58, '🏆 ' + t, 'rgba(90,40,120,0.85)');
+    }
+
+    // Duell (Runde 10): Anzeigetafel mit beiden Spielern, wer dran ist, und großer Wechsel-Hinweis
+    function drawDuelHud(v, D) {
+      const cols = ['#e2473b', '#2f6fb2'], bw = Math.min(W - 150, 340), x0 = 8, y0 = 40, h = 38;
+      c.save(); c.fillStyle = 'rgba(20,12,30,0.82)'; rr(c, x0, y0, bw, h, 12); c.fill();
+      c.font = '700 11px Fredoka, system-ui, sans-serif'; c.textBaseline = 'middle';
+      [0, 1].forEach(p => { const cx = x0 + (p ? bw * 0.75 : bw * 0.25), on = D.turn === p && !D.over;
+        if (on) { c.fillStyle = cols[p]; rr(c, x0 + p * bw / 2 + 3, y0 + 3, bw / 2 - 6, h - 6, 9); c.fill(); }
+        c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText((on ? '▶ ' : '') + D.names[p], cx, y0 + 13);
+        c.font = '600 10px Fredoka, system-ui, sans-serif'; c.fillStyle = on ? '#fff' : 'rgba(255,255,255,0.7)'; c.fillText(D.line(p), cx, y0 + 27); c.font = '700 11px Fredoka, system-ui, sans-serif'; });
+      c.fillStyle = '#ffd23f'; c.textAlign = 'center'; c.font = '800 12px Fredoka, system-ui, sans-serif'; c.fillText('⚔️', x0 + bw / 2, y0 + h / 2);
+      if (D.flash > 0) { const a = Math.min(1, D.flash * 2), pop = 1 + Math.max(0, D.flash - 1.6) * 0.8;
+        c.globalAlpha = a; c.translate(W / 2, v.groundY * 0.5); c.scale(pop, pop); c.textAlign = 'center';
+        c.font = `800 ${Math.min(36, W / 10)}px Fredoka, system-ui, sans-serif`; c.lineWidth = 7; c.strokeStyle = 'rgba(0,0,0,0.6)'; const tx = D.names[D.turn] + ' ist dran!'; c.strokeText(tx, 0, 0); c.fillStyle = cols[D.turn]; c.fillText(tx, 0, 0);
+        c.font = '600 13px Fredoka, system-ui, sans-serif'; c.lineWidth = 4; c.strokeText('Gerät weitergeben', 0, 30); c.fillStyle = '#fff'; c.fillText('Gerät weitergeben', 0, 30); }
+      c.restore();
     }
 
     // ---------- Hauptzeichnung ----------
