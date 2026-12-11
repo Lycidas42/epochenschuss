@@ -4,7 +4,7 @@
   const J = window.JS;
   const $ = q => document.querySelector(q);
   const SAVE = 'jushoot-v2', SCORES = 'jushoot-scores';
-  const VERSION = '0.9.16'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
+  const VERSION = '0.9.17'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
   const G = 9.81e-3; // km/s²
 
   // ---------- Speichern ----------
@@ -1252,9 +1252,8 @@
     let h = '';
     if (window.ESMini) { // Minispiele (Runde 9)
       h += '<h4 class="sub" style="margin-top:2px">🎮 Minispiele</h4><div class="muted small" style="margin:-2px 2px 8px">Kurze Spiele zwischendurch. Geschafft gibt es Gold und dauerhaft +1 % Schaden, Reichweite oder Gold (zufällig). Danach kurz Pause.</div>';
-      ESMini.GAMES.forEach(g => { const cd = mgCool(g.id);
-        h += `<div class="card upg"><div class="ammo-ic">${g.icon}</div><div class="info"><div class="name">${esc(g.name)}</div><div class="muted">${esc(g.desc)}</div></div>
-          <button class="btn" data-mg="${g.id}" ${cd ? 'disabled' : ''}>${cd ? '⏳ ' + Math.ceil(cd / 60) + ' min' : 'Spielen'}</button></div>`; });
+      h += '<div class="mg-grid">' + ESMini.GAMES.map(g => { const cd = mgCool(g.id);
+        return `<button class="mg-tile" data-mg="${g.id}" ${cd ? 'disabled' : ''} title="${esc(g.desc)}"><span class="mg-ic">${g.icon}</span><b>${esc(g.name)}</b><small>${cd ? '⏳ ' + Math.ceil(cd / 60) + ' min' : 'Spielen'}</small></button>`; }).join('') + '</div>';
       h += '<h4 class="sub">🏆 Challenges</h4>';
     }
     h += '<div class="muted" style="margin-bottom:8px">Challenges kannst du jederzeit spielen. Jede bringt einen dauerhaften Bonus und ist danach abgeschlossen.</div>';
@@ -1388,14 +1387,15 @@
   }
   // Erster Besuch eines Bereichs: kurz die passende Seite zeigen (nicht mitten im Schuss oder in einer Show)
   function tutFirst(id) { if (!window.ESTut || tutSeen()[id] || !$('#modal').hidden || !(phase === 'idle' || phase === 'flight' || phase === 'land')) return; showTut(ESTut.find(id), true); }
-  // ---------- Minispiele (Runde 9): Erfolg = Gold + dauerhaft +1 % (wie Training), dann 3 Minuten Pause je Spiel ----------
-  const MG_COOL = 180;
+  // ---------- Minispiele (Runde 9): Erfolg = Gold + dauerhaft +1 % (wie Training), dann 5 Minuten Pause je Spiel ----------
+  const MG_COOL = 300;
   const mgCool = id => { const t = ((s.meta.mg || {})[id] || 0) + MG_COOL * 1000 - Date.now(); return t > 0 ? t / 1000 : 0; };
   function startMini(id) {
     const g = ESMini.GAMES.find(x => x.id === id); if (!g || mgCool(id)) return;
     modal(`<h2>${g.icon} ${esc(g.name)}</h2><div class="muted small" style="margin-bottom:8px">${esc(g.desc)}</div><div id="mgHost"></div><button class="btn sec" data-close style="width:100%;margin-top:8px">Abbrechen</button>`);
-    ESMini.play(id, $('#mgHost'), (win, txt) => {
-      if ($('#modal').hidden) return;
+    const host = $('#mgHost');
+    ESMini.play(id, host, (win, txt) => {
+      if ($('#modal').hidden || !host.isConnected) return;
       s.meta.mg = s.meta.mg || {}; s.meta.mg[id] = Date.now();
       let h;
       if (win) { const k = J.trainReward(s), name = { dmg: 'Schaden', range: 'Reichweite', gold: 'Gold' }[k], gold = Math.round(J.goldUnit(s) * 8); s.gold += gold; sfx('perfect'); computePreview();
@@ -1415,8 +1415,9 @@
     let fin = false;
     const refund = () => { if (fin) return; fin = true; s.gold += Math.round(cost / 2); save(); sig = ''; renderAll(); };
     const obs = new MutationObserver(() => { if ($('#modal').hidden) { obs.disconnect(); refund(); } }); obs.observe($('#modal'), { attributes: true, attributeFilter: ['hidden'] });
-    ESMini.play('c_' + id, $('#mgHost'), win => {
-      if ($('#modal').hidden || fin) return; obs.disconnect(); fin = true;
+    const host = $('#mgHost');
+    ESMini.play('c_' + id, host, win => {
+      if ($('#modal').hidden || fin || !host.isConnected) return; obs.disconnect(); fin = true;
       let h;
       if (win) { J.craftDone(s, id); const lv = J.craftLv(s, id); sfx('perfect'); computePreview(); view.craftFx = { id, t: 0 };
         h = `<h2>🔧 Angebaut!</h2><p><b>${esc(d.name)}</b> ist jetzt Stufe ${lv}.</p><p>Dauerhaft <b>+${Math.round(d.per * lv * 100)} % ${esc(d.txt)}</b>. Schau dir deine Kanone an!</p>`; }

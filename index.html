@@ -212,6 +212,12 @@ input[type=range] { width: 100%; accent-color: var(--accent); height: 22px; marg
 .ammo-chip { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: var(--panel); border: 2px solid var(--line); font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
 .ammo-chip.on { border-color: var(--gold); background: var(--panel-2); box-shadow: 0 0 0 2px rgba(255,210,63,.25); }
 .ammo-ic { font-size: 26px; width: 36px; text-align: center; flex: none; }
+.mg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; margin-bottom: 10px; }
+.mg-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 12px; border: 0; background: #3a2a18; color: inherit; font: inherit; font-size: 12px; cursor: pointer; box-shadow: 0 2px 0 rgba(0,0,0,.3); }
+.mg-tile .mg-ic { font-size: 26px; line-height: 1.1; }
+.mg-tile small { font-size: 11px; color: #ffd23f; }
+.mg-tile:disabled { opacity: .5; cursor: default; }
+.mg-tile:disabled small { color: inherit; }
 .skin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; margin-top: 6px; }
 .skin-it { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px; border-radius: 10px; border: 2px solid transparent; background: #241910; color: inherit; font: inherit; font-size: 11px; cursor: pointer; }
 .skin-it canvas { width: 40px; height: auto; }
@@ -351,6 +357,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); height: 22px; marg
 <script src="bot-draw.js"></script>
 <script src="animal-render.js"></script>
 <script src="minigames.js"></script>
+<script src="minigames2.js"></script>
 <script src="crafting.js"></script>
 <script src="tutorial.js"></script>
 <script src="game.js"></script>
