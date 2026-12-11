@@ -4,7 +4,7 @@
   const J = window.JS;
   const $ = q => document.querySelector(q);
   const SAVE = 'jushoot-v2', SCORES = 'jushoot-scores';
-  const VERSION = '0.9.13'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
+  const VERSION = '0.9.14'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
   const G = 9.81e-3; // km/s²
 
   // ---------- Speichern ----------
@@ -668,6 +668,9 @@
     view.record = s.runRec;
     if (!couldJump && J.jumpPreview(s).can) setTimeout(() => startRift(!wasOpen), 1400); // große Animation: Zeitsprung ist jetzt möglich
     floatText(Math.min(view.W - 70, Math.max(70, lx)), view.groundY - 60, '+' + J.fmtNum(total) + ' Gold' + (newRec ? '  Neuer Rekord!' : ''), '#ffd23f', 18);
+    // Runde 10 (Nico): kurz vor dem Ziel eine Animation „gleich geschafft, nur noch wenige Kilometer“
+    if (!s.won && d < J.P.goal) { const left = J.P.goal - s.runRec; s.near = s.near || []; const th = [200, 100, 50, 20, 5].find(k => left <= k && !s.near.includes(k));
+      if (th) { [200, 100, 50, 20, 5].forEach(k => { if (left <= k && !s.near.includes(k)) s.near.push(k); }); setTimeout(() => { view.nearFx = { t: 0, left, rec: s.runRec }; sfx('up'); }, 700); } }
     if (d >= J.P.goal && !s.won) { s.won = true; s.st.winShots = s.shots; setTimeout(startWinShow, 900); }
     save(); renderAll();
   }
@@ -829,6 +832,7 @@
     if (phase !== 'flight' && phase !== 'land') view.flyers = birdFlyers();
     view.events.forEach(e => { if (e.pop) e.pop = Math.max(0, e.pop - dt * 1.2); if (e.snap) e.snap = Math.max(0, e.snap - dt * 0.8); if (e.flash) e.flash = Math.max(0, e.flash - dt * 1.5); if (e.spin) e.spin = Math.max(0, e.spin - dt); });
     if (view.muzzleFx) { view.muzzleFx.t += dt; if (view.muzzleFx.t > 0.5) view.muzzleFx = null; }
+    if (view.nearFx) { view.nearFx.t += rdt; if (view.nearFx.t > 4.2) view.nearFx = null; }
     if (view.boxFx) { view.boxFx.t += dt; if (view.boxFx.t > 1.2) view.boxFx = null; }
     if (view.upFx) { view.upFx.t += rdt; if (view.upFx.t > 1.5) view.upFx = null; }
     if (view.ammoFx) { view.ammoFx.t += rdt; if (view.ammoFx.t > 1.3) view.ammoFx = null; }
@@ -1219,7 +1223,6 @@
     $('#cannonView').hidden = !onCanvas(); $('#resView').hidden = v !== 'res'; $('#farmView').hidden = v !== 'farm';
     if (onCanvas()) layout();
     if (v === 'train') startTraining();
-    setTimeout(() => tutFirst({ res: 'res', farm: 'farm', train: 'chal' }[v]), 250);
     if (v === 'res') { if (resAge !== s.age || !tiles.length) buildResGrid(); tiles.forEach(t => t.resize()); updateResGrid(true); }
     if (v === 'farm') openFarm();
   }
@@ -1549,7 +1552,6 @@
 
   document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
     tab = b.dataset.tab;
-    setTimeout(() => tutFirst({ shop: 'shop', chal: 'chal', jump: 'jump' }[tab]), 250);
     document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.id === 'tab-' + tab));
     sig = ''; renderAll();

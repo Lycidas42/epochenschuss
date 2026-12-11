@@ -1727,17 +1727,52 @@
       (SHRINES[k] || SHRINES.dmg)(t, pr);
       c.restore();
     }
-    // Schuss-Bot (Runde 9): schwebt über dem Schützen, Ring zeigt die Wartezeit bis zum nächsten Schuss, beim Auslösen drückt er
-    const gunBotM = { x: 0, y: 0, ph: 0.7, st: 'home', t: 0, face: 1, tilt: 0, q: [] };
+    // Schuss-Bot (Runde 10, Nico): steht statt des Schützen hinter der Kanone. Zielt mit rot leuchtendem Visier,
+    // drückt beim Auslösen mit dem Greifarm den Abzug, wird vom Rückstoß gerüttelt; die Brustanzeige zeigt die Wartezeit.
+    const GB_COL = ['#3fa9f5', '#3fa9f5', '#3fa9f5', '#5ee07a', '#5ee07a', '#b58cff', '#b58cff', '#ff9d4d', '#ffd23f', '#ffd23f'];
     function drawGunBot(v, gy) {
-      const g = v.gbot, bx = v.playerX + 4, press = v.botPress || 0, by = gy - 92 + press * 16, s = 1.35;
-      gunBotM.st = press > 0 || g.aim ? 'work' : 'home'; gunBotM.t = g.aim ? (v.time * 1.5) % 1 : 1 - press;
-      window.ESBot.draw(c, { b: gunBotM, x: bx, y: by, gy: null, t: v.time, s, col: '#3fa9f5', kind: 'coin', label: g.aim ? 'Zielt …' : null });
-      if (!g.aim && press <= 0) { // Wartering
-        const p = Math.min(1, g.t / g.wait);
-        c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.arc(bx, by - 2, 19, 0, TAU); c.stroke();
-        c.strokeStyle = '#7fd4ff'; c.beginPath(); c.arc(bx, by - 2, 19, -Math.PI / 2, -Math.PI / 2 + p * TAU); c.stroke();
-      }
+      const g = v.gbot, x = v.playerX, t = v.time, act = v.act || 0, fire = v.pose === 'fire', aim = g.aim || v.pose === 'aim' ? 1 : 0;
+      const u = 1 - act, k = fire ? (u < 0.2 ? Math.sin(u / 0.2 * Math.PI / 2) : Math.max(0, 1 - (u - 0.2) / 0.8)) : 0, hop = fire ? Math.sin(Math.PI * Math.min(1, Math.max(0, (u - 0.05) / 0.35))) : 0;
+      const col = GB_COL[Math.min(9, g.lv)], dark = '#3a414c', metal = '#c8ced6', PS = 1.18;
+      c.save(); c.translate(x - 3 * hop, gy - 1.5 * hop); c.scale(PS, PS);
+      c.fillStyle = 'rgba(0,0,0,0.25)'; c.beginPath(); c.ellipse(0, 0, 13, 3, 0, 0, TAU); c.fill();
+      // Ketten-Fahrwerk
+      c.fillStyle = dark; rr(c, -11, -7, 22, 7, 3.5); c.fill(); c.fillStyle = '#6d7680'; for (let q = 0; q < 4; q++) { c.beginPath(); c.arc(-7.5 + q * 5, -3.5, 2, 0, TAU); c.fill(); }
+      c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = 0.8; for (let q = 0; q < 8; q++) { const o = ((q * 3 + t * (fire ? 12 : 0)) % 24) - 11; c.beginPath(); c.moveTo(o, -7); c.lineTo(o, -6); c.stroke(); }
+      // Teleskop-Hals und Rumpf
+      c.fillStyle = '#8a929c'; c.fillRect(-2.5, -12, 5, 5);
+      const bob = Math.sin(t * 2.4) * 0.5 - aim * 1.2;
+      c.save(); c.translate(0, bob); c.rotate(-0.06 * hop + 0.04 * aim);
+      const bg = c.createLinearGradient(-10, 0, 10, 0); bg.addColorStop(0, '#9aa3ad'); bg.addColorStop(0.45, '#eef1f4'); bg.addColorStop(1, '#8a929c');
+      c.fillStyle = 'rgba(30,30,40,0.5)'; rr(c, -10.8, -35.8, 21.6, 25.6, 5); c.fill(); c.fillStyle = bg; rr(c, -10, -35, 20, 24, 5); c.fill();
+      c.fillStyle = col; c.fillRect(-10, -31, 20, 2.2); c.fillRect(-10, -15, 20, 1.6);
+      // Brustanzeige: Wartebalken bzw. „FEUER“
+      c.fillStyle = '#1b2230'; rr(c, -6.5, -27, 13, 8, 2); c.fill();
+      const p = g.aim || fire ? 1 : Math.min(1, g.t / g.wait); c.fillStyle = fire ? '#ffd23f' : g.aim ? '#ff4a4a' : col; c.fillRect(-5.5, -22.5, 11 * p, 2.5);
+      c.fillStyle = g.aim && Math.sin(t * 16) > 0 ? '#ff4a4a' : 'rgba(255,255,255,0.35)'; c.beginPath(); c.arc(-3.5, -25, 0.9, 0, TAU); c.arc(-0.5, -25, 0.9, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(60,70,80,0.5)'; [[-8, -33], [8, -33], [-8, -13], [8, -13]].forEach(([a, b]) => { c.beginPath(); c.arc(a, b, 0.7, 0, TAU); c.fill(); });
+      // Kopf mit Visier, Antenne und „Augen“, die beim Zielen zur Kanone schauen
+      c.save(); c.translate(0, -36); c.rotate(aim * -0.08 + k * 0.1);
+      c.fillStyle = metal; rr(c, -8, -15, 16, 13, 5); c.fill(); c.strokeStyle = 'rgba(30,30,40,0.45)'; c.lineWidth = 1; c.stroke();
+      c.fillStyle = '#1b2230'; rr(c, -5, -12, 12, 6, 3); c.fill();
+      const eyeC = g.aim ? '#ff4a4a' : fire ? '#ffd23f' : '#7ff6ff', look = aim ? 2 : Math.sin(t * 0.9) * 1.6, blink = !aim && (t * 0.3) % 1 < 0.04;
+      c.fillStyle = eyeC; c.shadowColor = eyeC; c.shadowBlur = 6; if (blink) { c.fillRect(-2.5 + look, -9.2, 3, 0.8); c.fillRect(2.5 + look, -9.2, 3, 0.8); } else { c.beginPath(); c.arc(-1 + look, -9, 1.5, 0, TAU); c.arc(4 + look, -9, 1.5, 0, TAU); c.fill(); } c.shadowBlur = 0;
+      if (g.aim) { c.strokeStyle = 'rgba(255,74,74,0.35)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(6, -9); c.lineTo(40, -2); c.stroke(); } // Ziel-Laser
+      c.strokeStyle = '#6d7680'; c.lineWidth = 1; c.beginPath(); c.moveTo(-3, -15); c.lineTo(-5, -21); c.stroke(); c.fillStyle = Math.sin(t * 5) > 0 ? col : '#2a3440'; c.beginPath(); c.arc(-5, -21.5, 1.6, 0, TAU); c.fill();
+      c.fillStyle = '#8a929c'; c.beginPath(); c.arc(-8, -8.5, 2.2, 0, TAU); c.fill();
+      c.restore();
+      // hinterer Arm hält eine Ölkanne, vorderer Greifarm geht zum Abzug, drückt beim Feuern zu
+      const arm = (sx, sy, hx, hy, w) => { c.strokeStyle = 'rgba(30,30,40,0.5)'; c.lineWidth = w + 1.4; c.beginPath(); c.moveTo(sx, sy); c.lineTo((sx + hx) / 2, (sy + hy) / 2 + 3); c.lineTo(hx, hy); c.stroke(); c.strokeStyle = '#9aa3ad'; c.lineWidth = w; c.stroke(); c.fillStyle = dark; c.beginPath(); c.arc((sx + hx) / 2, (sy + hy) / 2 + 3, w * 0.55, 0, TAU); c.fill(); };
+      c.lineCap = 'round';
+      arm(-8, -30, -12, -18 + Math.sin(t * 2) * 0.6, 3); c.fillStyle = '#c0392b'; rr(c, -15, -19, 6, 6, 1.5); c.fill(); c.fillStyle = '#8a929c'; c.fillRect(-12.5, -22, 1.4, 3);
+      const hx = 14 + 4 * aim + 6 * k, hy = -26 + 2 * aim + 5 * k;
+      arm(8, -30, hx, hy, 3.2);
+      c.save(); c.translate(hx, hy); c.rotate(0.3 + k * 0.4); const cl = 1 - 0.7 * Math.max(k, aim * 0.4); c.strokeStyle = '#4a515c'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(0, 0); c.lineTo(4, -2.5 * cl - 0.6); c.moveTo(0, 0); c.lineTo(4, 2.5 * cl + 0.6); c.stroke(); c.restore();
+      c.restore();
+      if (fire && k > 0.4) { c.fillStyle = `rgba(230,230,230,${0.6 * k})`; c.beginPath(); c.arc(-6, -46 - (1 - k) * 10, 3 + (1 - k) * 4, 0, TAU); c.arc(-11, -50 - (1 - k) * 14, 2.4 + (1 - k) * 3, 0, TAU); c.fill(); } // Dampf beim Drücken
+      c.restore();
+      // Hinweis über dem Bot
+      c.font = '700 10px Fredoka, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const lab = g.aim ? 'Zielt …' : fire ? 'Feuer!' : 'Bot Stufe ' + g.lv; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,0.55)'; c.strokeText(lab, x, gy - 76); c.fillStyle = g.aim ? '#ff8a7a' : '#bff8ff'; c.fillText(lab, x, gy - 76);
     }
     // Schrein-Vorschau für den Shop: dasselbe detaillierte Bauwerk, größer
     function drawShrine(cv, k, age, t) {
@@ -2047,6 +2082,29 @@
       }
     }
     // Zeitalter-Aufstieg: Lichtstrahlen, alte Kanone schrumpft im Glühen, neue springt heraus, großer Titel
+    // Kurz vor dem Ziel (Runde 10): Banner „Gleich geschafft!“, Fortschrittsbalken füllt sich, Zielflagge weht, Funken
+    function drawNearFx(v) {
+      const f = v.nearFx; if (!f) return;
+      const t = f.t, inA = Math.min(1, t / 0.4), out = t > 3.6 ? Math.max(0, 1 - (t - 3.6) / 0.6) : 1, a = inA * out, cx = W / 2, cy = Math.max(90, v.groundY * 0.38);
+      const pop = t < 0.4 ? 0.5 + 0.5 * inA + Math.sin(inA * Math.PI) * 0.18 : 1 + Math.sin(t * 4) * 0.015, bw = Math.min(W - 30, 360), bh = 118;
+      c.save(); c.globalAlpha = a; c.fillStyle = 'rgba(10,6,20,0.35)'; c.fillRect(0, 0, W, H);
+      c.translate(cx, cy); c.scale(pop, pop);
+      // Strahlen hinter dem Banner
+      c.save(); c.rotate(t * 0.4); for (let i = 0; i < 14; i++) { c.rotate(TAU / 14); c.fillStyle = i % 2 ? 'rgba(255,210,63,0.16)' : 'rgba(255,255,255,0.08)'; c.beginPath(); c.moveTo(0, 0); c.lineTo(bw * 0.9, -26); c.lineTo(bw * 0.9, 26); c.fill(); } c.restore();
+      const g = c.createLinearGradient(0, -bh / 2, 0, bh / 2); g.addColorStop(0, '#3a2a6a'); g.addColorStop(1, '#1d1440'); c.fillStyle = g; rr(c, -bw / 2, -bh / 2, bw, bh, 18); c.fill(); c.strokeStyle = '#ffd23f'; c.lineWidth = 3; c.stroke();
+      // Zielflagge (kariert, weht)
+      c.save(); c.translate(-bw / 2 + 34, -18); c.fillStyle = '#ddd'; c.fillRect(-1.5, -10, 3, 52); for (let r0 = 0; r0 < 4; r0++) for (let q = 0; q < 5; q++) { const wv = Math.sin(t * 6 + q * 0.8) * 2.5; c.fillStyle = (r0 + q) % 2 ? '#111' : '#fff'; c.fillRect(1.5 + q * 5, -10 + r0 * 5 + wv, 5, 5); } c.restore();
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 13px Fredoka, system-ui, sans-serif'; c.fillStyle = '#bff8ff'; c.fillText('DAS ZIEL IST IN SICHT', 14, -38);
+      c.font = `800 ${Math.min(30, bw / 11)}px Fredoka, system-ui, sans-serif`; c.lineWidth = 5; c.strokeStyle = 'rgba(0,0,0,0.5)'; c.strokeText('Gleich geschafft!', 14, -12); c.fillStyle = '#ffd23f'; c.fillText('Gleich geschafft!', 14, -12);
+      const left = Math.max(0, f.left); c.font = '600 15px Fredoka, system-ui, sans-serif'; c.fillStyle = '#fff'; c.fillText('Nur noch ' + J.fmtKm(left) + ' bis 1.000 km!', 14, 16);
+      // Balken füllt sich bis zum Rekord
+      const pw = bw - 80, px = -pw / 2 + 14, fill = Math.min(1, t / 1.2) * Math.min(1, f.rec / J.P.goal);
+      c.fillStyle = 'rgba(255,255,255,0.15)'; rr(c, px, 34, pw, 10, 5); c.fill(); const pg = c.createLinearGradient(px, 0, px + pw, 0); pg.addColorStop(0, '#5ee07a'); pg.addColorStop(1, '#ffd23f'); c.fillStyle = pg; rr(c, px, 34, Math.max(10, pw * fill), 10, 5); c.fill();
+      star(px + pw * fill, 39, 7, t * 3, '#fff6c8');
+      c.restore();
+      // Funken fliegen um das Banner
+      c.save(); c.globalAlpha = a; for (let i = 0; i < 18; i++) { const an = i / 18 * TAU + t * 0.9, r = bw * 0.55 + Math.sin(t * 3 + i) * 14; star(cx + Math.cos(an) * r, cy + Math.sin(an) * r * 0.45, 3 + (i % 3), t * 4 + i, i % 2 ? '#ffd23f' : '#fff'); } c.restore();
+    }
     function drawAgeFx(v) {
       const f = v.ageFx; if (!f) return;
       const t = f.t, cx = v.x0, cy = v.groundY - 30;
@@ -2467,9 +2525,8 @@
       } else {
         drawCannon(v, cx, gy, v.gun, v.angle, v.recoil, v.cur);
         drawAddons(v, cx, gy, v.gun, v.angle, v.cur);
-        if (!v.hidePlayer) drawPlayer(v, v.playerX, gy - (v.playerY || 0), v.gun, v.time, v.walking ? 'walk' : v.pose, (v.skins || {})[v.gun], v.act);
+        if (!v.hidePlayer) { if (v.gbot) drawGunBot(v, gy); else drawPlayer(v, v.playerX, gy - (v.playerY || 0), v.gun, v.time, v.walking ? 'walk' : v.pose, (v.skins || {})[v.gun], v.act); }
       }
-      if (v.gbot && !v.ageFx && !v.hidePlayer && window.ESBot) drawGunBot(v, gy);
       drawRocket(v);
       if (v.muzzleFx) { // Mündungsfeuer: Stern aus Flammenzungen (Pulver), Plasmaringe, Schubflamme oder Holz-Schnalzen
         const f = v.muzzleFx, k = 1 - f.t / 0.5; c.save(); c.translate(f.x, f.y); c.rotate(-f.a);
@@ -2517,6 +2574,7 @@
       drawBuyFx(v, gy);
       (v.events || []).forEach((e, k) => drawEventBadge(v, e, k));
       drawEventIntro(v);
+      drawNearFx(v);
       drawAgeFx(v);
       drawWinFx(v);
       drawRift(v);
