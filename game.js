@@ -4,7 +4,7 @@
   const J = window.JS;
   const $ = q => document.querySelector(q);
   const SAVE = 'jushoot-v2', SCORES = 'jushoot-scores';
-  const VERSION = '0.9.17'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
+  const VERSION = '0.9.18'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
   const G = 9.81e-3; // km/s²
 
   // ---------- Speichern ----------
@@ -1467,21 +1467,28 @@
     if (phase !== 'idle' && phase !== 'land') return showWin();
     if (stageView !== 'cannon') setStageView('cannon');
     phase = 'win'; phaseT = 0; view.bar = null; updateFire(); closeModal();
-    view.winFx = { t: 0, rockets: [], next: 0, conf: [] };
+    view.winFx = { t: 0, rockets: [], next: 0, conf: [], stats: { shots: s.st.winShots || s.shots, perfect: s.st.perfect || 0, jumps: s.meta.jumps || 0, ages: J.AGES.length }, parade: J.AGES.map((a, i) => ({ gun: a.gun, name: a.name, skin: s.meta.skins[i] || 0, tint: J.colorOf(s, i) })) };
     [0, 0.2, 0.4, 0.7].forEach((d, k) => setTimeout(() => sfx(k === 3 ? 'up' : 'perfect'), d * 1000));
   }
   function winFxStep(dt) {
     const f = view.winFx; f.t += dt; f.next -= dt;
     const cols = ['#ff5ab4', '#ffd23f', '#5ee07a', '#4be3ff', '#ff8a3d', '#b58cff', '#ffffff'];
-    if (f.t < 11.7 && f.next <= 0) {
+    if (f.t < 22.5 && f.next <= 0) {
       f.next = 0.07 + Math.random() * 0.14;
-      f.rockets.push({ x: view.W * (0.08 + Math.random() * 0.84), y: view.groundY, vy: -(view.groundY * (1.4 + Math.random() * 0.6)), ty: view.groundY * (0.08 + Math.random() * 0.4), col: cols[Math.floor(Math.random() * 6)], big: Math.random() < 0.3 });
+      f.rockets.push({ x: view.W * (0.08 + Math.random() * 0.84), y: view.groundY, vy: -(view.groundY * (1.4 + Math.random() * 0.6)), ty: view.groundY * (0.08 + Math.random() * 0.4), col: cols[Math.floor(Math.random() * 6)], big: Math.random() < 0.3, shape: f.t > 4 ? ['ring', 'heart', 'star', 'double', 'palm', 'burst'][Math.floor(Math.random() * 6)] : 'burst' });
       if (Math.random() < 0.4) sfx('boost');
     }
     f.rockets.forEach(r => { r.y += r.vy * dt; if (Math.random() < 0.7) view.parts.push({ x: r.x, y: r.y, vx: 0, vy: 20, r: 1.5, life: 0.3, col: '#ffe9a0', dust: true });
       if (r.y <= r.ty && !r.done) { r.done = true; if (Math.random() < 0.5) sfx('star');
-        const n = r.big ? 90 : 50;
-        for (let k = 0; k < n; k++) { const ang = k / n * Math.PI * 2, sp = (r.big ? 140 : 90) + Math.random() * 110; view.parts.push({ x: r.x, y: r.y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 40, r: 2 + Math.random() * 1.6, life: 1.1 + Math.random() * 0.7, col: k % 4 ? r.col : '#fff', spark: true }); } } });
+        const n = r.big ? 90 : 60, base = (r.big ? 140 : 100), col2 = cols[(cols.indexOf(r.col) + 2) % 7];
+        for (let k = 0; k < n; k++) { const ang = k / n * Math.PI * 2; let vx, vy, life = 1.1 + Math.random() * 0.7, col = k % 4 ? r.col : '#fff';
+          if (r.shape === 'heart') { const hx = 16 * Math.pow(Math.sin(ang), 3), hy = -(13 * Math.cos(ang) - 5 * Math.cos(2 * ang) - 2 * Math.cos(3 * ang) - Math.cos(4 * ang)); vx = hx * base / 14; vy = hy * base / 14; col = k % 3 ? '#ff5ab4' : '#fff'; }
+          else if (r.shape === 'star') { const rr = (k % 2 ? 0.45 : 1) * base * 1.3, a2 = Math.floor(k / 2) / (n / 2) * Math.PI * 2 + (k % 2) * Math.PI / (n / 2); vx = Math.cos(a2) * rr; vy = Math.sin(a2) * rr; col = '#ffd23f'; }
+          else if (r.shape === 'ring') { vx = Math.cos(ang) * base * 1.3; vy = Math.sin(ang) * base * 1.3; life = 1.4; }
+          else if (r.shape === 'double') { const inner = k % 2; vx = Math.cos(ang) * base * (inner ? 0.6 : 1.4); vy = Math.sin(ang) * base * (inner ? 0.6 : 1.4); col = inner ? col2 : r.col; }
+          else if (r.shape === 'palm') { const arm = k % 8, a2 = arm / 8 * Math.PI * 2, sp = base * (0.4 + (k / n) * 1.2); vx = Math.cos(a2) * sp; vy = Math.sin(a2) * sp - 30; col = k % 2 ? '#ffb347' : '#fff3b0'; life = 1.6; }
+          else { const sp = base + Math.random() * 110; vx = Math.cos(ang) * sp; vy = Math.sin(ang) * sp - 40; }
+          view.parts.push({ x: r.x, y: r.y, vx, vy, r: 2 + Math.random() * 1.6, life, col, spark: true }); } } });
     f.rockets = f.rockets.filter(r => !r.done);
     if (f.conf.length < 140 && f.t > 0.5) for (let k = 0; k < 3; k++) f.conf.push({ x: Math.random() * view.W, y: -10, vx: (Math.random() - 0.5) * 40, vy: 50 + Math.random() * 70, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 10, col: cols[Math.floor(Math.random() * 7)], w: 4 + Math.random() * 4 });
     f.conf.forEach(p => { p.x += (p.vx + Math.sin(f.t * 3 + p.rot) * 30) * dt; p.y += p.vy * dt; p.rot += p.vr * dt; if (p.y > view.H + 10) { p.y = -10; p.x = Math.random() * view.W; } });
@@ -1493,7 +1500,7 @@
     if (!G.cannons) G.cannons = [-1, 1].map(sd => ({ sd, kick: 0 }));
     G.cannons.forEach(cn => { cn.x = G.cx + cn.sd * off; cn.y = gy - 14 * S; cn.ang = Math.atan2(head.y - cn.y, head.x - cn.x); cn.kick = Math.max(0, (cn.kick || 0) - dt * 3); });
     f.blast = f.blast || [];
-    if (f.t > 4.9 && f.t < 12 && (f.nextCan = (f.nextCan || 0) - dt) <= 0) {
+    if (f.t > 4.9 && f.t < 11.5 && (f.nextCan = (f.nextCan || 0) - dt) <= 0) {
       f.nextCan = 0.55; const cn = G.cannons[(f.canI = (f.canI || 0) + 1) % 2]; cn.kick = 1; sfx('boost');
       const mx = cn.x + Math.cos(cn.ang) * 24 * S, my = cn.y + Math.sin(cn.ang) * 24 * S, dist = Math.hypot(head.x - mx, head.y - my), g = 260 * S;
       for (let q = 0; q < 34; q++) { const sp = (dist / 0.75) * (0.75 + Math.random() * 0.5), a = cn.ang + (Math.random() - 0.5) * 0.45 + 0.18 * cn.sd;
@@ -1501,7 +1508,9 @@
     }
     f.blast.forEach(p => { p.vx *= Math.pow(0.35, dt); p.vy = p.vy * Math.pow(0.35, dt) + p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; p.life -= dt; });
     f.blast = f.blast.filter(p => p.life > 0 && p.y < view.H + 20);
-    if (f.t > 13) endWinShow();
+    if (f.t > 12.4 && !f.parSfx) { f.parSfx = true; sfx('up'); }
+    if (f.t > 18.2 && !f.troSfx) { f.troSfx = true; sfx('perfect'); setTimeout(() => sfx('up'), 300); view.shake = 0.4; }
+    if (f.t > 24) endWinShow();
   }
   function endWinShow() { if (phase !== 'win') return; view.winFx = null; phase = 'idle'; view.ball = null; view.flyers = []; shot = null; spawnStars(); updateFire(); computePreview(); showWin(); }
   function showWin() {

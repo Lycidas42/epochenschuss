@@ -2334,14 +2334,14 @@
     }
     function drawWinFx(v) {
       const f = v.winFx; if (!f) return;
-      const t = f.t, fade = t > 12.3 ? Math.max(0, (13 - t) / 0.7) : 1;
+      const t = f.t, fade = t > 23.3 ? Math.max(0, (24 - t) / 0.7) : 1;
       c.fillStyle = `rgba(8,4,24,${Math.min(0.55, t * 0.5) * fade})`; c.fillRect(0, 0, W, H);
       // Flugzeug schreibt mit Rauch in den Himmel
       const text = 'Du hast es geschafft!', fs = Math.max(20, Math.min(54, W / 11)), ty = Math.max(fs, v.groundY * 0.2);
       c.font = `700 ${fs}px Fredoka, system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
       const tw = c.measureText(text).width, x0 = W / 2 - tw / 2, px = x0 - 60 + (tw + 160) * Math.min(1, Math.max(0, (t - 0.6) / 3.6));
       if (t > 0.6) {
-        c.save(); c.globalAlpha = fade; c.beginPath(); c.rect(0, 0, Math.min(W, px - 20), H); c.clip();
+        c.save(); c.globalAlpha = fade * (t > 12 ? Math.max(0, (12.8 - t) / 0.8) : 1); c.beginPath(); c.rect(0, 0, Math.min(W, px - 20), H); c.clip();
         c.lineJoin = 'round'; c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = fs * 0.28; c.strokeText(text, W / 2, ty);
         c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = fs * 0.12; c.strokeText(text, W / 2, ty);
         c.fillStyle = '#fffdf5'; c.fillText(text, W / 2, ty); c.restore();
@@ -2358,8 +2358,8 @@
         }
       }
       // Siegerehrung: Podest steigt auf, der Schütze steht oben mit Krone, die Menge jubelt, Konfettikanonen schießen auf ihn
-      if (t > 3.6 && f.geo) {
-        const G = f.geo, S = G.S, k = Math.min(1, (t - 3.6) / 1.0), ease = 1 - Math.pow(1 - k, 3), dy = (1 - ease) * (H - G.base + 140 * S);
+      if (t > 3.6 && t < 13 && f.geo) {
+        const G = f.geo, S = G.S, k = Math.min(1, (t - 3.6) / 1.0), ease = 1 - Math.pow(1 - k, 3), dy = (1 - ease) * (H - G.base + 140 * S) + (t > 12 ? Math.pow(t - 12, 2) * (H - G.base + 140 * S) : 0);
         c.save(); c.globalAlpha = fade; c.translate(0, dy);
         // Scheinwerferkegel
         [-1, 1].forEach(sd => { const sx = G.cx + sd * W * 0.45, a = Math.sin(t * 1.3 + sd) * 0.12; c.save(); c.translate(sx, G.base); c.rotate(a); const lg = c.createLinearGradient(0, 0, -sd * (W * 0.45), -G.base * 0.7); lg.addColorStop(0, 'rgba(255,250,200,0.35)'); lg.addColorStop(1, 'rgba(255,250,200,0)'); c.fillStyle = lg; c.beginPath(); c.moveTo(0, 0); c.lineTo(-sd * W * 0.45 - 40 * S, -G.base); c.lineTo(-sd * W * 0.45 + 40 * S, -G.base); c.fill(); c.restore(); });
@@ -2384,9 +2384,63 @@
           if ((cn.kick || 0) > 0.6) { c.fillStyle = 'rgba(255,255,255,0.8)'; c.beginPath(); c.arc(24 * S, 0, 6 * S * cn.kick, 0, TAU); c.fill(); } c.restore(); });
         c.restore();
       }
+      if (t > 12.4 && t < 19) drawWinParade(v, f, t - 12.4);
+      if (t > 18) drawWinTrophy(v, f, t - 18, fade);
       // Konfetti
       f.conf.forEach(p => { c.save(); c.globalAlpha = fade; c.translate(p.x, p.y); c.rotate(p.rot); c.fillStyle = p.col; c.fillRect(-p.w / 2, -p.w / 4, p.w, p.w / 2); c.restore(); });
-      if (t > 2.5 && t < 12.3) { c.font = '600 12px Fredoka, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillStyle = 'rgba(255,255,255,0.7)'; c.fillText('Tippen zum Überspringen', W / 2, H - 8); }
+      if (t > 2.5 && t < 23.3) { c.font = '600 12px Fredoka, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillStyle = 'rgba(255,255,255,0.7)'; c.fillText('Tippen zum Überspringen', W / 2, H - 8); }
+    }
+
+    // Akt 3 der Siegesshow: Parade aller Schützen durch die Zeitalter, Heißluftballons mit Bannern
+    function drawWinParade(v, f, t) {
+      const gy = v.groundY, S = Math.max(1, Math.min(1.8, Math.min(W * 1.1, gy) / 230)), n = f.parade.length, gap = 66 * S, sp = (W + n * gap + 80) / 6.2;
+      const al = Math.min(1, t * 2, (6.6 - t) * 2); if (al <= 0) return;
+      c.save(); c.globalAlpha = Math.max(0, al);
+      // Titel
+      const fs = Math.max(16, Math.min(34, W / 16)); c.font = `800 ${fs}px Fredoka, system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.lineWidth = fs * 0.22; c.strokeStyle = 'rgba(40,20,60,0.8)'; const pty = Math.max(70, gy * 0.2); c.strokeText('Parade durch alle Zeitalter', W / 2, pty); c.fillStyle = '#ffd23f'; c.fillText('Parade durch alle Zeitalter', W / 2, pty);
+      // Ballons
+      [0.22, 0.55, 0.85].forEach((bx, q) => { const x = W * bx + Math.sin(t * 0.8 + q) * 14, y = gy * (0.62 - q * 0.08) - t * 22 * S, r = (20 + q * 4) * S, col = ['#e2473b', '#3fa9f5', '#5ee07a'][q];
+        c.fillStyle = col; c.beginPath(); c.ellipse(x, y, r * 0.85, r, 0, 0, TAU); c.fill(); c.fillStyle = 'rgba(255,255,255,0.3)'; for (let k = -1; k <= 1; k += 2) { c.beginPath(); c.ellipse(x + k * r * 0.4, y, r * 0.15, r * 0.95, 0, 0, TAU); c.fill(); }
+        c.strokeStyle = '#5a3a1f'; c.lineWidth = 1; c.beginPath(); c.moveTo(x - r * 0.4, y + r * 0.85); c.lineTo(x - r * 0.2, y + r * 1.35); c.moveTo(x + r * 0.4, y + r * 0.85); c.lineTo(x + r * 0.2, y + r * 1.35); c.stroke(); c.fillStyle = '#8a5a2b'; c.fillRect(x - r * 0.22, y + r * 1.35, r * 0.44, r * 0.3);
+        c.strokeStyle = 'rgba(255,255,255,0.7)'; c.beginPath(); c.moveTo(x, y + r * 1.65); c.lineTo(x, y + r * 2.1); c.stroke(); c.fillStyle = '#fff'; const bw = r * 2.4; c.fillRect(x - bw / 2, y + r * 2.1, bw, r * 0.6); c.fillStyle = col; c.font = `800 ${Math.round(r * 0.45)}px Fredoka, sans-serif`; c.fillText(['1.000 km', 'Bravo!', 'Held!'][q], x, y + r * 2.42); });
+      // Marschierende Schützen, jeder in seinem Zeitalter-Outfit, mit Fähnchen
+      f.parade.forEach((p, i) => { const x = -60 + t * sp - i * gap; if (x < -60 || x > W + 60) return; const bob = Math.abs(Math.sin(t * 6 + i)) * 2 * S;
+        c.save(); c.translate(x, gy - bob); c.scale(S * 0.8, S * 0.8); drawPlayer({ big: true, tints: p.tint ? { [p.gun]: p.tint } : null }, 0, 0, p.gun, t + i, 'walk', p.skin, 0); c.restore();
+        const fx = x + 14 * S, fy = gy - 72 * S; c.strokeStyle = '#5a3a1f'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(fx, gy - 30 * S); c.lineTo(fx, fy); c.stroke();
+        c.fillStyle = ['#e2473b', '#ffd23f', '#3fa9f5', '#5ee07a', '#ff5ab4'][i % 5]; c.beginPath(); c.moveTo(fx, fy); c.lineTo(fx + 16 * S + Math.sin(t * 8 + i) * 2, fy + 5 * S); c.lineTo(fx, fy + 10 * S); c.fill();
+        c.font = `700 ${Math.round(9 * S)}px Fredoka, sans-serif`; c.textAlign = 'center'; const ly = gy - (i % 2 ? 96 : 84) * S; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,0.6)'; c.strokeText(p.name, x, ly); c.fillStyle = '#fff'; c.fillText(p.name, x, ly); });
+      c.restore();
+    }
+    // Akt 4: riesiger Pokal mit Strahlen, Medaille und Statistik
+    function drawWinTrophy(v, f, t, fade) {
+      const gy = v.groundY, k = Math.min(1, t / 1.1), ease = 1 - Math.pow(1 - k, 3), S = Math.max(1, Math.min(2.4, Math.min(W, gy) / 200)) * (0.3 + 0.7 * ease) * (1 + Math.max(0, 0.12 * Math.sin(Math.min(Math.PI, t * 3))));
+      const cx = W / 2, cy = gy * 0.48;
+      c.save(); c.globalAlpha = fade * Math.min(1, t * 2);
+      // Strahlenkranz
+      c.save(); c.translate(cx, cy); c.rotate(t * 0.35); for (let q = 0; q < 16; q++) { c.rotate(TAU / 16); c.fillStyle = q % 2 ? 'rgba(255,220,100,0.16)' : 'rgba(255,255,255,0.08)'; c.beginPath(); c.moveTo(0, 0); c.lineTo(-30 * S, -Math.max(W, H)); c.lineTo(30 * S, -Math.max(W, H)); c.fill(); } c.restore();
+      const gl = c.createRadialGradient(cx, cy, 5, cx, cy, 90 * S); gl.addColorStop(0, 'rgba(255,230,140,0.55)'); gl.addColorStop(1, 'rgba(255,230,140,0)'); c.fillStyle = gl; c.beginPath(); c.arc(cx, cy, 90 * S, 0, TAU); c.fill();
+      // Pokal
+      c.save(); c.translate(cx, cy); c.scale(S, S);
+      const gold = c.createLinearGradient(-40, 0, 40, 0); gold.addColorStop(0, '#a8740f'); gold.addColorStop(0.35, '#ffe27a'); gold.addColorStop(0.55, '#ffd23f'); gold.addColorStop(1, '#b8860b');
+      c.fillStyle = '#5a3a1f'; rr(c, -34, 44, 68, 16, 3); c.fill(); c.fillStyle = '#3a2614'; rr(c, -26, 34, 52, 12, 3); c.fill(); c.fillStyle = '#ffd23f'; c.fillRect(-16, 48, 32, 8); c.fillStyle = '#5a3a1f'; c.font = '800 7px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('1.000 km', 0, 52);
+      c.fillStyle = gold; c.fillRect(-6, 10, 12, 26); c.beginPath(); c.ellipse(0, 34, 16, 4, 0, 0, TAU); c.fill();
+      c.beginPath(); c.moveTo(-34, -40); c.lineTo(34, -40); c.quadraticCurveTo(34, 12, 0, 14); c.quadraticCurveTo(-34, 12, -34, -40); c.fill();
+      c.strokeStyle = gold; c.lineWidth = 6; c.beginPath(); c.arc(-36, -20, 13, Math.PI * 0.5, Math.PI * 1.5); c.stroke(); c.beginPath(); c.arc(36, -20, 13, -Math.PI * 0.5, Math.PI * 0.5); c.stroke();
+      c.fillStyle = '#fff6c8'; c.beginPath(); c.ellipse(0, -40, 34, 6, 0, 0, TAU); c.fill(); c.fillStyle = '#c9971a'; c.beginPath(); c.ellipse(0, -40, 29, 4, 0, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.5)'; c.beginPath(); c.ellipse(-18, -20, 4, 14, 0.15, 0, TAU); c.fill();
+      star(0, -14, 11, t * 0.8, '#fff3b0'); // Stern auf dem Pokal
+      // Glitzer
+      for (let q = 0; q < 5; q++) { const a = t * 2 + q * 1.3, sx = Math.cos(a) * (40 + q * 4), sy = -20 + Math.sin(a * 1.3) * 30, sz = 2 + Math.abs(Math.sin(t * 5 + q)) * 3; c.fillStyle = '#fff'; c.beginPath(); c.moveTo(sx, sy - sz * 2); c.lineTo(sx + sz * 0.5, sy); c.lineTo(sx, sy + sz * 2); c.lineTo(sx - sz * 0.5, sy); c.fill(); c.beginPath(); c.moveTo(sx - sz * 2, sy); c.lineTo(sx, sy + sz * 0.5); c.lineTo(sx + sz * 2, sy); c.lineTo(sx, sy - sz * 0.5); c.fill(); }
+      c.restore();
+      // Titel und Statistik
+      const fs = Math.max(20, Math.min(48, W / 12)); c.font = `800 ${fs}px Fredoka, system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      const ty = Math.max(70, cy - 80 * S - fs * 0.2); c.lineWidth = fs * 0.24; c.strokeStyle = '#5a2a00'; c.strokeText('CHAMPION DER ZEIT', cx, ty); c.fillStyle = '#ffd23f'; c.fillText('CHAMPION DER ZEIT', cx, ty);
+      if (t > 1.2) { const st = f.stats, lines = [J.fmtNum(st.shots) + ' Schüsse', st.ages + ' Zeitalter', st.perfect ? J.fmtNum(st.perfect) + '× perfekt' : null, st.jumps ? st.jumps + ' Zeitsprünge' : null].filter(Boolean);
+        const fy = Math.min(gy - 30, cy + 75 * S), bw = Math.min(W - 20, 110 * lines.length), sfs = Math.max(12, Math.min(18, W / 26)); c.globalAlpha *= Math.min(1, (t - 1.2) * 2);
+        c.fillStyle = 'rgba(20,10,40,0.7)'; rr(c, cx - bw / 2, fy - sfs, bw, sfs * 2, sfs * 0.6); c.fill(); c.strokeStyle = '#ffd23f'; c.lineWidth = 1.5; c.stroke();
+        c.font = `700 ${sfs}px Fredoka, system-ui, sans-serif`; c.fillStyle = '#fff'; lines.forEach((l, i) => c.fillText(l, cx - bw / 2 + bw * (i + 0.5) / lines.length, fy)); }
+      c.restore();
     }
 
     // Untergrund der Höhen-Ziele: Pfosten am Boden, Podest auf Stützen, Aufzug mit Schiene und Seil
