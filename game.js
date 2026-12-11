@@ -4,7 +4,7 @@
   const J = window.JS;
   const $ = q => document.querySelector(q);
   const SAVE = 'jushoot-v2', SCORES = 'jushoot-scores';
-  const VERSION = '0.9.15'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
+  const VERSION = '0.9.16'; // gleich halten mit VERSION in sw.js, wird im Menü angezeigt
   const G = 9.81e-3; // km/s²
 
   // ---------- Speichern ----------
@@ -847,7 +847,7 @@
     view.parts = view.parts.filter(p => p.life > 0);
     view.texts.forEach(t => { t.y -= 26 * dt; t.life -= dt; });
     view.texts = view.texts.filter(t => t.life > 0);
-    const realAge = view.ageFx && view.ageFx.t < 1.1 ? view.ageFx.from : s.age; view.age = VIS(realAge); view.gun = GUN(realAge); view.realAge = realAge; view.angle = s.angle; view.phase = phase; view.cur = VCUR(s.cur); view.dev = dev; view.skins = {}; [view.ageFx && view.ageFx.to, view.ageFx && view.ageFx.from, realAge].forEach(a => { if (a != null) view.skins[GUN(a)] = s.meta.skins[a] || 0; }); view.shrineK = [...new Set((s.shrines || []).map(x => x.k))]; { const L = shrineLay(view.chal && !view.chal.train ? 0 : view.shrineK.length), tx = view.x0b + L.space; view.shrineLay = L; if (Math.abs(view.x0 - tx) > 0.3) { view.x0 = Math.abs(view.x0 - tx) < 1 ? tx : view.x0 + (tx - view.x0) * Math.min(1, dt * 5); if (!view.rocket) view.playerX = shootX(); } } view.trainN = s.meta.train.n; view.tints = {}; [view.ageFx && view.ageFx.to, view.ageFx && view.ageFx.from, realAge].forEach(a => { if (a != null) { const t = J.colorOf(s, a); if (t) view.tints[GUN(a)] = t; } }); view.ballSkin = J.skinMeta(s).balls.sel; R.setPileSkin && R.setPileSkin(s.ammoSel === 'kugel' || !s.ammoSel ? view.ballSkin : null);
+    const realAge = view.ageFx && view.ageFx.t < 1.1 ? view.ageFx.from : s.age; view.age = VIS(realAge); view.gun = GUN(realAge); view.realAge = realAge; view.angle = s.angle; view.phase = phase; view.cur = VCUR(s.cur); view.dev = dev; view.skins = {}; [view.ageFx && view.ageFx.to, view.ageFx && view.ageFx.from, realAge].forEach(a => { if (a != null) view.skins[GUN(a)] = s.meta.skins[a] || 0; }); view.shrineK = [...new Set((s.shrines || []).map(x => x.k))]; { const L = shrineLay(view.chal && !view.chal.train ? 0 : view.shrineK.length), tx = view.x0b + L.space; view.shrineLay = L; if (Math.abs(view.x0 - tx) > 0.3) { view.x0 = Math.abs(view.x0 - tx) < 1 ? tx : view.x0 + (tx - view.x0) * Math.min(1, dt * 5); if (!view.rocket) view.playerX = shootX(); } } view.trainN = s.meta.train.n; view.craft = s.meta.craft || {}; if (view.craftFx && (view.craftFx.t += dt) > 3) view.craftFx = null; view.tints = {}; [view.ageFx && view.ageFx.to, view.ageFx && view.ageFx.from, realAge].forEach(a => { if (a != null) { const t = J.colorOf(s, a); if (t) view.tints[GUN(a)] = t; } }); view.ballSkin = J.skinMeta(s).balls.sel; R.setPileSkin && R.setPileSkin(s.ammoSel === 'kugel' || !s.ammoSel ? view.ballSkin : null);
     if (dev.info) { const st = J.stats(s); view.info = [`${Math.round(fps)} fps · Zoom ×${zoom.toFixed(2)} · ${Math.round(view.scale)} px/km`, `Reichweite ${J.fmtKm(st.range)} · bei ${s.angle}°/${s.power} %: ${J.fmtKm(reachNow())}`, `Schaden ${J.fmtNum(st.dmg)} · Zone ${Math.round(st.zone * 100)} % · Vorschau ${Math.round(st.preview * 100)} %`, `Schüsse ${s.shots} · Ereignis ${view.events.map(e => e.type).join('+') || '–'}`]; } else view.info = null;
     if (onCanvas()) R.draw(view);
     if (stageView === 'res') drawResStage(dt);
@@ -935,6 +935,12 @@
         ${u.bought ? '<span>✅</span>' : u.locked ? '<span class="muted">erst Stufe ' + ['I', 'II', 'III'][u.step - 1] + '</span>' : `<button class="btn" data-buy="${u.key}" ${can ? '' : 'disabled'}>Kaufen</button>`}
       </div>`;
     });
+    if (window.ESMini && ESMini.REG.c_rohr) { // Werkbank (Runde 10)
+      h += '<h4 class="sub">🔨 Werkbank</h4><div class="muted small" style="margin:-2px 2px 8px">Bau Anbauteile selbst in einem kleinen Spiel und schraub sie an deine Kanone. Jede Stufe gibt einen kleinen Bonus für immer, auch nach dem Zeitsprung. Geht es schief, bekommst du die Hälfte vom Gold zurück.</div>';
+      J.CRAFTS.forEach(d => { const lv = J.craftLv(s, d.id), max = lv >= J.CRAFT_MAX, c = J.craftCost(s, d.id);
+        h += `<div class="card upg"><div class="ammo-ic">${d.icon}</div><div class="info"><div class="name">${esc(d.name)} <span class="muted">· ${'★'.repeat(lv)}${'☆'.repeat(J.CRAFT_MAX - lv)}</span></div><div class="muted">${lv ? '+' + Math.round(d.per * lv * 100) + ' % ' + esc(d.txt) + ' angebaut. ' : ''}${max ? 'Voll ausgebaut.' : 'Nächste Stufe: +' + Math.round(d.per * 100) + ' % ' + esc(d.txt) + '.'}</div></div>
+          ${max ? '<span class="cost ok">✓ max.</span>' : `<button class="btn" data-craft="${d.id}" ${s.gold >= c && phase === 'idle' ? '' : 'disabled'}>Bauen ${COIN()} ${J.fmtNum(c)}</button>`}</div>`; });
+    }
     h += '<h4 class="sub">Zeitalter</h4>';
     J.AGES.forEach((a, i) => {
       const cls = i < s.age ? 'past' : i === s.age ? 'cur' : 'future', known = i <= s.age + 1;
@@ -1354,7 +1360,7 @@
     if (stageView === 'res') updateResGrid();
     if (stageView === 'farm') renderFarm();
     let nsig = tab + '|' + phase + (chal ? 'c' : '');
-    if (tab === 'cannon') nsig += J.upgList(s).map(u => J.canAfford(s, u.cost) ? 1 : 0).join('') + J.canAgeUp(s) + Object.values(s.mats).join(',');
+    if (tab === 'cannon') nsig += J.CRAFTS.map(d => s.gold >= J.craftCost(s, d.id) ? 1 : 0).join('') + J.upgList(s).map(u => J.canAfford(s, u.cost) ? 1 : 0).join('') + J.canAgeUp(s) + Object.values(s.mats).join(',');
     if (tab === 'shop') nsig += J.AMMO.map(a => s.gold >= J.ammoCost(s, a.id) ? 1 : 0).join('') + J.shrineOffers(s).map(o => s.gold >= J.shrineCost(s, o) ? 1 : 0).join('') + s.shrines.length + '|' + (s.gold >= J.gbotCost(s) ? 1 : 0) + J.gbotLv(s) + '|' + J.OUTFIT_COLS.map(o => s.gold >= J.colorCost(s, o.id) ? 1 : 0).join('') + J.BALL_SKINS.map(o => s.gold >= J.ballCost(s, o.id) ? 1 : 0).join('');
     if (tab === 'chal' && window.ESMini) nsig += ESMini.GAMES.map(g => Math.ceil(mgCool(g.id) / 60)).join(',');
     if (tab === 'jump') nsig += s.meta.sp + '|' + J.jumpPreview(s).n + '|' + Math.round(s.runRec * 100);
@@ -1396,6 +1402,25 @@
         h = `<h2>🎉 Geschafft!</h2><p>${esc(txt)}</p><p><b>+${J.fmtNum(gold)} Gold</b> und dauerhaft <b>+1 % ${name}</b>.</p>`; }
       else { const gold = Math.round(J.goldUnit(s) * 1.5); s.gold += gold; sfx('bad');
         h = `<h2>Knapp daneben</h2><p>${esc(txt)}</p><p>Trostpreis: <b>+${J.fmtNum(gold)} Gold</b>. In ${MG_COOL / 60} Minuten kannst du es nochmal versuchen.</p>`; }
+      save(); sig = ''; renderAll();
+      modal(h + '<button class="btn" data-close style="width:100%">Weiter</button>');
+    });
+  }
+
+  // ---------- Werkbank (Runde 10): Gold bezahlen, Minispiel, bei Erfolg Teil eine Stufe höher (bei Misserfolg halbes Gold zurück) ----------
+  function startCraft(id) {
+    const d = J.CRAFTS.find(x => x.id === id), cost = J.craftCost(s, id); if (!d || !J.payCraft(s, id)) return;
+    save(); sfx('click');
+    modal(`<h2>🔨 ${esc(d.name)}</h2><div class="muted small" style="margin-bottom:8px">${esc(d.game)}</div><div id="mgHost"></div><button class="btn sec" data-close style="width:100%;margin-top:8px">Abbrechen (Hälfte zurück)</button>`);
+    let fin = false;
+    const refund = () => { if (fin) return; fin = true; s.gold += Math.round(cost / 2); save(); sig = ''; renderAll(); };
+    const obs = new MutationObserver(() => { if ($('#modal').hidden) { obs.disconnect(); refund(); } }); obs.observe($('#modal'), { attributes: true, attributeFilter: ['hidden'] });
+    ESMini.play('c_' + id, $('#mgHost'), win => {
+      if ($('#modal').hidden || fin) return; obs.disconnect(); fin = true;
+      let h;
+      if (win) { J.craftDone(s, id); const lv = J.craftLv(s, id); sfx('perfect'); computePreview(); view.craftFx = { id, t: 0 };
+        h = `<h2>🔧 Angebaut!</h2><p><b>${esc(d.name)}</b> ist jetzt Stufe ${lv}.</p><p>Dauerhaft <b>+${Math.round(d.per * lv * 100)} % ${esc(d.txt)}</b>. Schau dir deine Kanone an!</p>`; }
+      else { s.gold += Math.round(cost / 2); sfx('bad'); h = `<h2>Nicht ganz geschafft</h2><p>Das Teil ist leider nichts geworden. Du bekommst <b>${COIN()} ${J.fmtNum(Math.round(cost / 2))}</b> zurück.</p>`; }
       save(); sig = ''; renderAll();
       modal(h + '<button class="btn" data-close style="width:100%">Weiter</button>');
     });
@@ -1577,6 +1602,7 @@
     } else if (bt.hasAttribute('data-ageup')) doAgeUp();
     else if (bt.dataset.chal) startChallenge(bt.dataset.chal);
     else if (bt.dataset.mg) startMini(bt.dataset.mg);
+    else if (bt.dataset.craft) startCraft(bt.dataset.craft);
     else if (bt.dataset.ammo) { if (J.buyAmmo(s, bt.dataset.ammo)) { const a = J.AMMO.find(x => x.id === bt.dataset.ammo); buyFx(bt, 'ammo', a); s.ammoSel = a.id; sfx('buy'); toast(a.icon + ' ' + J.AMMO_PACK + '× ' + esc(a.name) + ' gekauft und geladen'); save(); sig = ''; renderAll(); } }
     else if (bt.dataset.shrine) { const o = J.buyShrine(s, +bt.dataset.shrine); if (o) { buyFx(bt, 'star'); sfx('up'); toast('⛩️ Schrein aufgestellt: <b>' + esc(J.shrineText(o)) + '</b>'); computePreview(); save(); sig = ''; renderAll(); } }
     else if (bt.dataset.color) { const r = J.buyColor(s, bt.dataset.color); if (r) { if (r === 'buy') { buyFx(bt, 'star'); sfx('buy'); toast('👕 Neuer Look gekauft und angezogen'); } else sfx('click'); save(); sig = ''; renderAll(); } }

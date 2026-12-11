@@ -122,6 +122,8 @@
         hud(c, '🧱 ' + (G.stack.length - 1) + ' / 8', '❌ ' + G.miss + ' / 3');
       };
     }
+    if (!G && REG[id]) G = REG[id]({ c, cv, pt, st, burst, finish, W, H, sky, hud, rr, star, TAU });
+    if (!G) { done(false, 'Unbekanntes Spiel'); return () => {}; }
     let last = performance.now(), alive = true;
     function frame(now) {
       if (!alive) return;
@@ -135,5 +137,6 @@
     requestAnimationFrame(frame);
     return () => { alive = false; };
   }
-  root.ESMini = { GAMES, play };
+  const REG = {}; // weitere Spiele (crafting.js, minigames2.js) tragen sich hier ein
+  root.ESMini = { GAMES, play, REG };
 })(window);

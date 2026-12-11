@@ -345,6 +345,19 @@
     const m = skinMeta(s), b = m.balls; if (b.own[id]) { b.sel = id; return 'sel'; }
     const c = ballCost(s, id); if (s.gold < c) return null; s.gold -= c; b.own[id] = 1; b.sel = id; return 'buy';
   }
+  // ---------- Werkbank (Runde 10): Anbauteile selbst craften (Minispiel), dauerhaft, je 3 Stufen ----------
+  const CRAFTS = [
+    { id: 'rohr', icon: '🔩', name: 'Geschmiedetes Rohr', k: 'range', per: 0.03, txt: 'Reichweite', game: 'Rohr schmieden: Tippe, wenn der Hammer im goldenen Bereich ist. 6 gute Schläge, höchstens 10 Versuche.' },
+    { id: 'form', icon: '⚙️', name: 'Gegossene Kugelform', k: 'dmg', per: 0.03, txt: 'Schaden', game: 'Kugeln gießen: Halte gedrückt zum Gießen und lass zwischen den Linien los. 3 von 4 Formen müssen passen.' },
+    { id: 'lunte', icon: '🧶', name: 'Geflochtene Zündschnur', k: 'gold', per: 0.03, txt: 'Gold', game: 'Zündschnur flechten: Merk dir die Reihenfolge der Stränge und tippe sie nach. 3 Runden.' },
+    { id: 'visier', icon: '🔭', name: 'Geschliffenes Visier', k: 'preview', per: 0.05, txt: 'längere Flugbahn-Vorschau', game: 'Linse schleifen: Kreise mit dem Finger im hellen Ring, bis die Linse glänzt. Nicht 3-mal verrutschen.' },
+  ];
+  const CRAFT_MAX = 3;
+  const craftLv = (s, id) => ((s.meta && s.meta.craft) || {})[id] || 0;
+  const craftCost = (s, id) => Math.round(goldUnit(s) * 12 * Math.pow(2.2, craftLv(s, id)));
+  function craftBonus(s) { const b = { range: 0, dmg: 0, gold: 0, preview: 0 }; CRAFTS.forEach(d => { b[d.k] += d.per * craftLv(s, d.id); }); return b; }
+  function payCraft(s, id) { const c = craftCost(s, id); if (craftLv(s, id) >= CRAFT_MAX || s.gold < c) return false; s.gold -= c; return true; }
+  function craftDone(s, id) { s.meta.craft = s.meta.craft || {}; s.meta.craft[id] = Math.min(CRAFT_MAX, craftLv(s, id) + 1); }
   // Nimmt eine Munition aus dem Vorrat (Standardkugel, wenn nichts mehr da ist)
   function takeAmmo(s) {
     const id = s.ammoSel || 'kugel';
@@ -638,17 +651,17 @@
   }
 
   function stats(s) {
-    const lv = s.lv, sh = shrineSum(s), tr = trainBonus(s);
+    const lv = s.lv, sh = shrineSum(s), tr = trainBonus(s), cb = craftBonus(s);
     return {
-      range: P.r0 * Math.pow(P.kraftF, lv.kraft) * Math.pow(P.ageR, s.age) * (1 + chBonus(s, 'range')) * (1 + P.wsLauf * W(s, 'lauf')) * (1 + sh.range) * (1 + tr.range),
-      dmg: P.d0 * Math.pow(P.wuchtF, lv.wucht) * Math.pow(P.ageD, s.age) * (1 + chBonus(s, 'dmg')) * (1 + P.wsKugel * W(s, 'kugel')) * (1 + sh.dmg) * (1 + tr.dmg),
+      range: P.r0 * Math.pow(P.kraftF, lv.kraft) * Math.pow(P.ageR, s.age) * (1 + chBonus(s, 'range')) * (1 + P.wsLauf * W(s, 'lauf')) * (1 + sh.range) * (1 + tr.range) * (1 + cb.range),
+      dmg: P.d0 * Math.pow(P.wuchtF, lv.wucht) * Math.pow(P.ageD, s.age) * (1 + chBonus(s, 'dmg')) * (1 + P.wsKugel * W(s, 'kugel')) * (1 + sh.dmg) * (1 + tr.dmg) * (1 + cb.dmg),
       crit: P.crit + P.wsKrit * W(s, 'krit') + sh.crit,
       // Zielhilfe zählt nur im aktuellen Zeitalter: grüne Zone und Vorschau starten jedes Zeitalter klein
       zone: 0.10 + 0.09 * s.cur.ziel + 0.02 * W(s, 'hand') + sh.zone, // Anteil der grünen Zone an der Leiste
-      preview: 0.35 + 0.15 * s.cur.ziel + 0.05 * W(s, 'blick'),                  // Anteil der Flugbahn, der vorher gezeigt wird
+      preview: Math.min(0.95, 0.35 + 0.15 * s.cur.ziel + 0.05 * W(s, 'blick') + cb.preview),                  // Anteil der Flugbahn, der vorher gezeigt wird
       chalPreview: 0.3,                                   // in Challenges fest und kürzer
       barSpeed: 0.9,
-      goldMult: Math.pow(P.gluckF, lv.gluck) * (1 + chBonus(s, 'gold')) * (1 + P.wsAder * W(s, 'ader')) * (1 + sh.gold) * (1 + tr.gold),
+      goldMult: Math.pow(P.gluckF, lv.gluck) * (1 + chBonus(s, 'gold')) * (1 + P.wsAder * W(s, 'ader')) * (1 + sh.gold) * (1 + tr.gold) * (1 + cb.gold),
       shDmg: 1 + sh.dmg, shRange: 1 + sh.range, shGold: 1 + sh.gold, shCrit: sh.crit, trDmg: 1 + tr.dmg, trRange: 1 + tr.range, trGold: 1 + tr.gold,
       stars: 3 + Math.floor(lv.gluck / 4) + W(s, 'stern'),
       bird: 1 + P.wsVogel * W(s, 'vogel'),             // Stärke des Vogel-Schubs
@@ -806,6 +819,6 @@
     return nf(n / 1e9, 2) + ' Mrd.';
   }
 
-  root.JS = { OUTFIT_COLS, BALL_SKINS, skinMeta, colorCost, ballCost, colorOf, buyColor, buyBall, rollShrine, GBOT_MAX, gbotLv, gbotWait, gbotCost, buyGBot, FOODS, FOOD_F, penBots, aBotLv, animalOpen, ANIMALS, PEN_MAX, FEED_PACK, FEED_TIER, FOOD_NAME, ABOTS, animalOf, feedId, feedName, penOf, feedState, animalCost, feedCost, feedUnlockCost, aBotCost, animalTime, buyAnimal, buyFeed, unlockFeed, buyABot, animalAct, penTodo, goodSell, plotAge, ammoDesc, FERT_MAX, growSpeed, fertCost, buyFert, farmTodo, CROPS, BOTS, FARM_MAX, SEED_PACK, farmOf, cropOf, seedCost, sellPrice, plotCost, cropCost, botCost, farmAct, grainValue, farmSell, buySeeds, buyPlot, buyCrop, buyBot, tickFarm, W, AMMO, AMMO_PACK, ammoCost, buyAmmo, takeAmmo, goldUnit, SHRINE, shrineSum, shrineOffers, shrineCost, buyShrine, rerollCost, rerollShrines, shrineText, trainBonus, trainReward, WORKSHOP, wsList, wsBuy, wsCost, splitterFor, jumpPreview, jumpUnlocked, rebirth, migrate, newMeta, startGold, workers, P, LINES, AGES, MATS, OBS, CHALLENGES, newState, stats, quality, shotGold, obsState, obsDone, nextBlocking, ageObstaclesDone,
+  root.JS = { CRAFTS, CRAFT_MAX, craftLv, craftCost, craftBonus, payCraft, craftDone, OUTFIT_COLS, BALL_SKINS, skinMeta, colorCost, ballCost, colorOf, buyColor, buyBall, rollShrine, GBOT_MAX, gbotLv, gbotWait, gbotCost, buyGBot, FOODS, FOOD_F, penBots, aBotLv, animalOpen, ANIMALS, PEN_MAX, FEED_PACK, FEED_TIER, FOOD_NAME, ABOTS, animalOf, feedId, feedName, penOf, feedState, animalCost, feedCost, feedUnlockCost, aBotCost, animalTime, buyAnimal, buyFeed, unlockFeed, buyABot, animalAct, penTodo, goodSell, plotAge, ammoDesc, FERT_MAX, growSpeed, fertCost, buyFert, farmTodo, CROPS, BOTS, FARM_MAX, SEED_PACK, farmOf, cropOf, seedCost, sellPrice, plotCost, cropCost, botCost, farmAct, grainValue, farmSell, buySeeds, buyPlot, buyCrop, buyBot, tickFarm, W, AMMO, AMMO_PACK, ammoCost, buyAmmo, takeAmmo, goldUnit, SHRINE, shrineSum, shrineOffers, shrineCost, buyShrine, rerollCost, rerollShrines, shrineText, trainBonus, trainReward, WORKSHOP, wsList, wsBuy, wsCost, splitterFor, jumpPreview, jumpUnlocked, rebirth, migrate, newMeta, startGold, workers, P, LINES, AGES, MATS, OBS, CHALLENGES, newState, stats, quality, shotGold, obsState, obsDone, nextBlocking, ageObstaclesDone,
     upgCost, upgList, canAfford, buy, tapPower, upgradesDone, canAgeUp, ageUp, resInfo, tap, resAction, tickRes, canTrade, tradeRate, trade, neededMats, offline, bonusText, chBonus, chalFor, ageRange, partLevel, partPos, fmtKm, fmtNum };
 })(typeof window !== 'undefined' ? window : globalThis);
